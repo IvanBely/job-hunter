@@ -77,6 +77,83 @@ def normalized_role(item):
     return (company, normalized) if company and len(normalized.split()) > 1 else None
 
 
+def telegram_title(item):
+    """Role title without channel decoration, for spotting the same post in several channels."""
+    title = re.sub(r"^\W*(?:ваканси[яи]|vacancy)\b", "", item["title"].lower().replace("ё", "е"))
+    words = re.findall(r"\w+", title)
+    return " ".join(words) if len(words) > 1 else None
+
+
+GENERIC_EMPLOYER_WORDS = {"компания", "группа", "холдинг", "партнер", "команда", "стартап", "студия",
+                          "group", "company", "holding", "partner", "technologies", "solutions"}
+
+
+def words_of(text):
+    return " ".join(re.findall(r"\w+", (text or "").lower().replace("ё", "е")))
+
+
+def employer_name(item):
+    """Company name up to the first period or comma ("Т-Банк. ИТ. Разработка" → "т банк")."""
+    name = words_of(re.split(r"[.,]", item.get("company") or "", maxsplit=1)[0])
+    return name if len(name) >= 3 else None
+
+
+def same_post(first, second):
+    """Telegram cross-posts of one vacancy: same role, same employer, published a few days apart."""
+    if not (first["source"].startswith("@") or second["source"].startswith("@")):
+        return False
+    first_date, second_date = published_date(first), published_date(second)
+    if not first_date or not second_date or abs((first_date - second_date).days) > 5:
+        return False
+    if telegram_title(first) != telegram_title(second):
+        return False
+    first_employer, second_employer = employer_name(first), employer_name(second)
+    if first_employer and second_employer:
+        return first_employer == second_employer
+    # One channel omits the company line: accept only if its text names the other's employer in full.
+    known, other = (first_employer, second) if first_employer else (second_employer, first)
+    if not known:
+        return False
+    text = f" {words_of(other.get('source_excerpt'))} "
+    lead = known.split()[0]
+    # "Syberry CIS" is announced as "Syberry ищет …": a distinctive first word is enough.
+    distinctive = len(lead) >= 5 and lead not in GENERIC_EMPLOYER_WORDS
+    return f" {known} " in text or (distinctive and f" {lead} " in text)
+
+
+def keeper(first, second):
+    """The card that stays: a direct listing, then one with a known company, then the earlier post."""
+    rank = lambda item: (item["source"].startswith("@"), not item.get("company"), item.get("published") or "")
+    return (first, second) if rank(first) <= rank(second) else (second, first)
+
+
+def collapse_existing(connection, existing):
+    """Merge cross-posted duplicates saved by earlier runs; cards with history are never removed."""
+    tracked = {row[0] for row in connection.execute(
+        "SELECT url FROM opportunity WHERE status <> 'new' UNION SELECT url FROM application_event")}
+    groups = {}
+    for item in existing.values():
+        if key := telegram_title(item):
+            groups.setdefault(key, []).append(item["url"])
+    collapsed = 0
+    for urls in groups.values():
+        for i, first_url in enumerate(urls):
+            for second_url in urls[i + 1:]:
+                if first_url not in existing or second_url not in existing:
+                    continue
+                keep, drop = keeper(existing[first_url], existing[second_url])
+                if drop["url"] in tracked or not same_post(keep, drop):
+                    continue
+                merged = merge(drop, keep)
+                merged["url"] = keep["url"]
+                existing[keep["url"]] = merged
+                del existing[drop["url"]]
+                connection.execute("DELETE FROM opportunity WHERE url = ?", (drop["url"],))
+                hunter.upsert(connection, merged)
+                collapsed += 1
+    return collapsed
+
+
 def merge(older, newer):
     old_direct = not older["source"].startswith("@")
     new_direct = not newer["source"].startswith("@")
@@ -103,13 +180,16 @@ def save_results(connection, listings, profile, checked):
         row["url"]: json.loads(row["payload"])
         for row in connection.execute("SELECT url, payload FROM opportunity")
     }
+    collapsed = collapse_existing(connection, existing)
     known_origin = {
         evidence["url"]: item["url"]
         for item in existing.values() for evidence in item.get("origins", [])
     }
     by_content = {key: item["url"] for item in existing.values() if (key := fingerprint(item))}
-    by_role = {}
+    by_role, by_title = {}, {}
     for item in existing.values():
+        if key := telegram_title(item):
+            by_title.setdefault(key, []).append(item["url"])
         key = normalized_role(item)
         if key and published_date(item):
             by_role.setdefault(key, []).append(item["url"])
@@ -133,6 +213,9 @@ def save_results(connection, listings, profile, checked):
                 if cross_post and other_date and abs((observed - other_date).days) <= 5:
                     canonical = other
                     break
+        if not canonical and (twin_key := telegram_title(item)):
+            canonical = next((other for other in by_title.get(twin_key, [])
+                              if other in existing and same_post(existing[other], item)), None)
         canonical = canonical or url
         if canonical != url:
             duplicates += 1
@@ -151,12 +234,14 @@ def save_results(connection, listings, profile, checked):
             known_origin[origin["url"]] = canonical
         if key:
             by_content[key] = canonical
+        if (twin_key := telegram_title(item)) and canonical not in by_title.get(twin_key, []):
+            by_title.setdefault(twin_key, []).append(canonical)
         if title_key and canonical not in by_role.get(title_key, []):
             by_role.setdefault(title_key, []).append(canonical)
         existing[canonical] = draft_and_score(item, profile, checked)
     for url in added | updated:
         hunter.upsert(connection, existing[url])
-    return {"new": len(added), "updated": len(updated), "duplicates": duplicates}
+    return {"new": len(added), "updated": len(updated), "duplicates": duplicates + collapsed}
 
 
 def collect_hh(checked):

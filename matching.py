@@ -100,13 +100,15 @@ def telegram_job(row, checked):
     title = next((line for line in lines[:8] if JVM.search(line) and ROLE.search(line)), None)
     if not title or OTHER_ROLE.search(title):
         return None
+    # Channel headers such as "📑 Вакансия …" are decoration, not part of the role.
+    title = re.sub(r"^\W*(?:ваканси[яи]|vacancy)\b\W*", "", title, flags=re.I) or title
     intro = "\n".join(lines[:12])
     employer = re.search(r"^(?:компания|company)\s*[:—-]\s*([^\n]+)", intro, re.I | re.M)
     if not employer:
         employer = re.match(r"^\W*([\w][\w& .«»/-]{1,60}?)\s+ищ(?:ет|ут)\b", title, re.I)
     company = employer.group(1).strip(" .") if employer else None
     if company is None:
-        i = lines.index(title)
+        i = next(n for n, line in enumerate(lines) if title in line)
         if i == 1 and len(lines[0]) <= 60 and not re.search(r"ваканси|формат|грейд|занятость|контракт", lines[0], re.I):
             company = lines[0].strip(" .")
     if re.search(r"part[ -]?time|частичн\w* занят|подработ|неполн\w* рабоч", body, re.I):
