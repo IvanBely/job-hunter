@@ -34,7 +34,9 @@ def init(c):
     with (ROOT/"sources.csv").open(encoding="utf-8-sig", newline="") as f:
         for s in csv.DictReader(f, delimiter=";"):
             c.execute("INSERT OR REPLACE INTO source VALUES (?,?)",(s["url"],json.dumps(s,ensure_ascii=False)))
-    for o in json.loads((ROOT/"opportunities.json").read_text(encoding="utf-8")):
+    # Personal hand-picked listings live next to the database and survive reinstalls.
+    seeds=dict.fromkeys([ROOT/"opportunities.json", DB.resolve().parent/"opportunities.json"])
+    for o in (o for path in seeds if path.is_file() for o in json.loads(path.read_text(encoding="utf-8"))):
         # Seed never overwrites newer collected details or application history.
         if not c.execute("SELECT 1 FROM opportunity WHERE url=?",(o["url"],)).fetchone():
             upsert(c,o)

@@ -171,12 +171,19 @@ def collect_hh(checked):
     return as_jsonable("HeadHunter", lambda: hh_jobs(checked, *credentials))
 
 
+def profile_path():
+    """Personal profile lives with the data, so reinstalling the code never replaces it."""
+    if os.environ.get("JOB_HUNTER_PROFILE"):
+        return Path(os.environ["JOB_HUNTER_PROFILE"])
+    personal = Path(hunter.DB).resolve().parent / "profile.json"
+    return personal if personal.is_file() else ROOT / "profile.example.json"
+
+
 def run(days, output):
     output.mkdir(parents=True, exist_ok=True)
     checked = datetime.now(MSK).date().isoformat()
     cutoff = datetime.now(timezone.utc) - timedelta(days=30)
-    profile_file = Path(os.environ.get("JOB_HUNTER_PROFILE", ROOT / "profile.example.json"))
-    profile = json.loads(profile_file.read_text(encoding="utf-8"))
+    profile = json.loads(profile_path().read_text(encoding="utf-8"))
     with ThreadPoolExecutor(max_workers=4) as pool:
         habr = pool.submit(as_jsonable, "Хабр Карьера", lambda: habr_jobs(checked))
         connect = pool.submit(as_jsonable, "Connect", lambda: connect_jobs(checked))

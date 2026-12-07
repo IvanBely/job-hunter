@@ -13,6 +13,18 @@ restore="${1:-}"
 /usr/bin/install -d -m 0700 "$app_dir" "$app_dir/code" "$app_dir/state"
 /bin/mkdir -p "$agents"
 
+# Personal files live in state/ and a reinstall never replaces them.
+# Earlier versions kept the edited profile and hand-picked listings in code/: move them over once.
+if [[ ! -e "$app_dir/state/profile.json" ]]; then
+    profile="$source_dir/profile.example.json"
+    [[ -f "$app_dir/code/profile.example.json" ]] && profile="$app_dir/code/profile.example.json"
+    /usr/bin/install -m 0600 "$profile" "$app_dir/state/profile.json"
+fi
+if [[ ! -e "$app_dir/state/opportunities.json" && -f "$app_dir/code/opportunities.json" ]] \
+   && ! /usr/bin/cmp -s "$app_dir/code/opportunities.json" "$source_dir/opportunities.json"; then
+    /usr/bin/install -m 0600 "$app_dir/code/opportunities.json" "$app_dir/state/opportunities.json"
+fi
+
 for name in hunter.py telegram_jobs.py public_telegram.py pipeline.py job_sources.py hh_auth.py hh_import.py matching.py report.py \
             desk.py backup.py local_update.py sources.csv opportunities.json telegram_channels.json profile.example.json; do
     /usr/bin/install -m 0600 "$source_dir/$name" "$app_dir/code/$name"

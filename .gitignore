@@ -16,6 +16,7 @@ interview-coach/*-test.log
 
 *.eml
 profile.local.json
+profile.json
 *.log
 backups/
 *.sqlite
