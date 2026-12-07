@@ -3,8 +3,10 @@
 import base64
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
+from http.client import HTTPException
 import json
 import re
 from urllib.parse import urlencode, urlsplit
@@ -109,15 +111,16 @@ def refresh(channels, days):
     fetched = datetime.now(timezone.utc)
     cutoff = fetched - timedelta(days=days)
     counts = {}
-    with store() as database, ThreadPoolExecutor(max_workers=3) as pool:
+    with closing(store()) as database, ThreadPoolExecutor(max_workers=3) as pool:
         jobs = {channel: pool.submit(collect, channel, cutoff, fetched) for channel in channels}
         for channel, job in jobs.items():
             try:
                 posts, detail = job.result()
-                save_posts(database, posts)
-                counts[channel] = {"posts": len(posts), "detail": detail}
-            except (OSError, ValueError) as error:
+            except (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
                 counts[channel] = {"posts": 0, "detail": type(error).__name__}
+                continue
+            save_posts(database, posts)
+            counts[channel] = {"posts": len(posts), "detail": detail}
     return counts
 
 

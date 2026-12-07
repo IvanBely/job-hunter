@@ -1,95 +1,98 @@
-"""Network adapters for employer, Telegram and marketplace listings."""
+"""Source adapters for Habr Career RSS and the authenticated HeadHunter API."""
 
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from html import unescape
-import json
 import re
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 from hh_auth import HeadHunterError, request_json
 
 
-HABR = "https://career.habr.com"
-CONNECT = "https://connect.tg"
-CONNECT_PART_TIME = re.compile(r"part[- ]?time|частичн\w* занят|подработ|неполн\w* рабоч", re.I)
-CONNECT_FULL_TIME = re.compile(r"full[- ]?time|полн\w* (?:занят|рабоч)|график\s*[:–]?\s*5/2|\bтк рф\b", re.I)
-CONNECT_CONTRACT = re.compile(r"аутстафф|outstaff|контракт на \d|проектн\w* занят", re.I)
-CONNECT_DELIVERABLE = re.compile(r"^(?:разработк|разработать|настро|созда|создавать|создать|интеграц|интегр|исправ|доработ|перенос|подключ|автоматизац|добавить|скрипт|парсер)", re.I)
+HABR_FEED = "https://career.habr.com/vacancies/rss"
+MAX_FEED_BYTES = 4_000_000
 
 
-def read_page(url, headers=None):
-    request = Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"})
+def habr_feed(request):
     with urlopen(request, timeout=16) as response:
-        return response.read(4_000_000).decode("utf-8")
+        document = response.read(MAX_FEED_BYTES + 1)
+    if len(document) > MAX_FEED_BYTES:
+        raise ValueError("RSS Хабр Карьеры слишком большой")
+    try:
+        channel = ElementTree.fromstring(document).find("channel")
+    except ElementTree.ParseError as error:
+        raise ValueError("Некорректный XML в RSS Хабр Карьеры") from error
+    if channel is None:
+        raise ValueError("Хабр Карьера не вернула RSS")
+    return channel
 
 
-def habr_catalog(url):
-    for _ in range(2):
-        document = read_page(url)
-        state = re.search(
-            r'<script\b[^>]*\bdata-ssr-state=(["\'])true\1[^>]*>(.*?)</script>', document, re.S
-        )
-        if state:
-            try:
-                payload = json.loads(state[2])
-            except json.JSONDecodeError:
-                continue
-            catalog = payload.get("vacancies") if isinstance(payload, dict) else None
-            if isinstance(catalog, dict) and isinstance(catalog.get("list"), list):
-                return catalog
-    raise ValueError("Каталог Хабр Карьеры не вернул данные")
+def habr_opportunity(entry, checked):
+    link = urlsplit((entry.findtext("link") or "").strip())
+    headline = (entry.findtext("title") or "").strip()
+    if (link.scheme != "https" or link.netloc != "career.habr.com"
+            or not re.fullmatch(r"/vacancies/\d+", link.path) or not headline):
+        return None
+
+    # Habr wraps the entire role (which can itself contain «quotes») in guillemets.
+    header = re.fullmatch(r"Требуется\s+«(.+)»(?:\s*\((.*)\))?", headline, re.I)
+    title = header[1] if header else headline
+    suffix = (header[2] or "") if header else ""
+    location = re.split(r"(?:^|,\s*)(?:от\s+|до\s+)?\d", suffix, maxsplit=1, flags=re.I)[0].strip()
+    html = re.sub(r"<(?:br\s*/?|/p|/li|/div)>", "\n", entry.findtext("description") or "", flags=re.I)
+    excerpt = unescape(re.sub(r"<[^>]*>", "", html)).strip()
+    tags = re.findall(r"#([\w+.]+)", excerpt)
+    skill_aliases = {"JavaSpringFramework": "Java Spring Framework", "SpringBoot": "Spring Boot",
+                     "ApacheKafka": "Apache Kafka"}
+    skills = [node.text.strip() for node in entry.findall("category") if node.text and node.text.strip()]
+    grade = None
+    for tag in tags:
+        tag = tag.rstrip(".")
+        if tag.lower() in {"junior", "middle", "senior", "lead"}:
+            grade = tag
+        elif tag:
+            skills.append(skill_aliases.get(tag, tag))
+
+    try:
+        published = parsedate_to_datetime(entry.findtext("pubDate") or "").isoformat()
+    except (TypeError, ValueError, OverflowError):
+        published = None
+    if re.search(r"неполный рабочий день|частичная занятость", excerpt, re.I):
+        kind = "part_time"
+    elif re.search(r"полный рабочий день|полная занятость", excerpt, re.I):
+        kind = "employment"
+    else:
+        kind = "unknown"
+    if re.search(r"можно удал[её]нно|удал[её]нная работа", excerpt, re.I):
+        work_format = "remote"
+    elif re.search(r"гибридный формат", excerpt, re.I):
+        work_format = "hybrid"
+    else:
+        work_format = "unknown"
+    return {
+        "url": "https://career.habr.com" + link.path, "title": title,
+        "company": (entry.findtext("author") or "").strip() or None,
+        "source": "Хабр Карьера", "checked": checked, "published": published,
+        "type": kind, "work_format": work_format, "availability": "listed",
+        "grade": grade, "skills": list(dict.fromkeys(skills)), "location": location or None,
+        "source_excerpt": excerpt[:6000], "pay_excerpt": f"{suffix}\n{excerpt[:6000]}".strip(),
+    }
 
 
-def habr_jobs(checked, pages=2):
+def habr_jobs(checked):
     seen = set()
-    for query, filter_employment, page_count in (
-        ("Java", "", pages),
-        ("Kotlin", "", 1),
-        ("Java", "part_time", 1),
-    ):
-        for page in range(1, page_count + 1):
-            params = {"q": query, "type": "all", "sort": "date", "page": page}
-            if filter_employment:
-                params["employment_type"] = filter_employment
-            result = habr_catalog(f"{HABR}/vacancies?{urlencode(params)}")
-            for item in result["list"]:
-                path = item.get("href") or ""
-                if not re.fullmatch(r"/vacancies/\d+", path) or path in seen or item.get("archived"):
-                    continue
-                employment = item.get("employment")
-                if filter_employment and employment != filter_employment:
-                    continue
-                seen.add(path)
-                skills = [skill["title"] for skill in item.get("skills") or []]
-                locations = [
-                    loc["title"] for loc in item.get("locations") or []
-                    if isinstance(loc, dict) and loc.get("title")
-                ]
-                salary = item.get("salary") or {}
-                published = item.get("publishedDate") or {}
-                grade = item.get("qualification")
-                yield {
-                    "url": HABR + path,
-                    "title": item["title"],
-                    "company": (item.get("company") or {}).get("title"),
-                    "grade": grade if isinstance(grade, str) else None,
-                    "source": "Хабр Карьера",
-                    "checked": checked,
-                    "published": published.get("date"),
-                    "type": {"full_time": "employment", "part_time": "part_time"}.get(employment, "unknown"),
-                    "work_format": "remote" if item.get("remoteWork") else "unknown",
-                    "location": ", ".join(locations),
-                    "availability": "listed",
-                    "skills": skills,
-                    "pay_min": integer_salary(salary.get("from")),
-                    "pay_max": integer_salary(salary.get("to")),
-                    "currency": currency(salary.get("currency")),
-                    "pay_unit": "month" if salary.get("from") or salary.get("to") else None,
-                    "tax": None,
-                }
-            if page >= (result["meta"].get("totalPages") or 0):
-                break
+    for query in ("Java", "Kotlin"):
+        request = Request(
+            HABR_FEED + "?" + urlencode({"q": query, "type": "all"}),
+            headers={"Accept": "application/rss+xml, application/xml", "User-Agent": "JobHunter/1.0"},
+        )
+        for entry in habr_feed(request).findall("item"):
+            item = habr_opportunity(entry, checked)
+            if item and item["url"] not in seen:
+                seen.add(item["url"])
+                yield item
 
 
 def integer_salary(value):
@@ -98,44 +101,6 @@ def integer_salary(value):
     if isinstance(value, str) and value.isdigit():
         return int(value)
     return None
-
-
-def connect_jobs(checked):
-    seen = set()
-    for path in ("/orders/development/backend-developer", "/orders/development"):
-        document = read_page(CONNECT + path)
-        cards = re.findall(r'<article\b[^>]*\border-card-shadow\b[^>]*>(.*?)</article>', document, re.S)
-        if not cards:
-            raise ValueError("Каталог Connect не вернул карточки")
-        for card in cards:
-            link = re.search(r'href="(/orders/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"', card)
-            title = re.search(r"<h3\b[^>]*>(.*?)</h3>", card, re.S)
-            description = re.search(r"<p\b[^>]*>(.*?)</p>", card, re.S)
-            if not link or not title or link[1] in seen:
-                continue
-            seen.add(link[1])
-            text = lambda value: unescape(re.sub(r"<[^>]+>", "", value)).strip()
-            name = text(title[1])
-            body = text(description[1]) if description else ""
-            evidence = f"{name} {body}"
-            if CONNECT_PART_TIME.search(evidence):
-                kind = "part_time"
-            elif CONNECT_FULL_TIME.search(evidence):
-                kind = "employment"
-            elif CONNECT_CONTRACT.search(evidence):
-                kind = "contract_candidate"
-            elif CONNECT_DELIVERABLE.search(name) or "на kwork" in body.lower():
-                kind = "one_off"
-            else:
-                kind = "unknown"
-            yield {
-                "url": CONNECT + link[1], "title": name, "source": "Connect",
-                "checked": checked, "type": kind,
-                "work_format": "remote" if re.search(r"удал[её]н|\bremote\b", evidence, re.I) else "unknown",
-                "availability": "listed",
-                "source_excerpt": body,
-                "pay_excerpt": text(card.split("<p", 1)[0]),
-            }
 
 
 def currency(value):

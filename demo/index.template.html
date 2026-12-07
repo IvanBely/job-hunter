@@ -5,27 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="description" content="Интерактивная подборка Job Hunter. Откройте вакансию, проверьте её рейтинг и попробуйте трекер откликов.">
-  <title>Подборка предложений · Job Hunter</title>
-  <!-- DEMO_STYLE -->
+  <!-- TITLE -->
+  <!-- DASHBOARD_STYLE -->
 </head>
 <body>
   <a class="skip" href="#content">Перейти к подборке</a>
   <div class="workspace"><div class="window">
     <header class="top">
       <span class="brand"><i class="mark" aria-hidden="true"></i>Job Hunter</span>
-      <span class="demo-badge">Демо</span>
+      <!-- MODE_BADGE -->
       <div class="top-actions">
-        <a class="repo-link" href="https://github.com/IvanBely/job-hunter-app" target="_blank" rel="noopener">GitHub</a>
-        <button class="reset" id="reset" type="button" aria-label="Сбросить демо"><span class="symbol" aria-hidden="true">↻</span>Сбросить</button>
+        <!-- TOP_ACTIONS -->
       </div>
     </header>
+    <!-- LOCAL_TOOLS -->
     <main id="content">
-      <noscript><p>Для интерактивного демо включите JavaScript в браузере.</p></noscript>
+      <noscript><p>Для работы с подборкой включите JavaScript в браузере.</p></noscript>
       <div id="board" class="board">
         <section class="list" aria-labelledby="heading">
           <div class="intro">
             <h1 id="heading">Подборка</h1>
-            <p>Вакансии и проекты на вымышленных примерах.</p>
+            <!-- INTRO -->
           </div>
           <div class="toolbar" role="search" aria-label="Поиск и фильтры">
             <label class="search">
@@ -39,9 +39,10 @@
                 <select id="mode"><option value="">Все форматы</option><option>Удалённо</option><option>Гибрид</option><option>Офис</option></select>
               </label>
               <label class="pick"><span class="visually-hidden">Фильтр по статусу</span>
-                <select id="filter-status"><option value="">Все статусы</option><option value="new">Новое</option><option value="saved">На рассмотрении</option><option value="applied">Отклик отправлен</option></select>
+                <select id="filter-status"></select>
               </label>
             </div>
+            <!-- PRIORITY_FILTER -->
           </div>
           <div class="list-head"><h2 id="count" tabindex="-1" aria-live="polite"></h2><span class="sort">По убыванию рейтинга</span></div>
           <div class="cards" id="cards"></div>
@@ -55,7 +56,8 @@
     </main>
   </div></div>
   <div id="notice" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-  <!-- DEMO_DATA -->
-  <!-- DEMO_APP -->
+  <!-- DASHBOARD_DATA -->
+  <!-- LOCAL_APP -->
+  <!-- DASHBOARD_APP -->
 </body>
 </html>

@@ -25,10 +25,7 @@ if [[ ! -e "$app_dir/state/opportunities.json" && -f "$app_dir/code/opportunitie
     /usr/bin/install -m 0600 "$app_dir/code/opportunities.json" "$app_dir/state/opportunities.json"
 fi
 
-for name in hunter.py telegram_jobs.py public_telegram.py pipeline.py job_sources.py hh_auth.py hh_import.py matching.py report.py \
-            desk.py backup.py local_update.py sources.csv opportunities.json telegram_channels.json profile.example.json; do
-    /usr/bin/install -m 0600 "$source_dir/$name" "$app_dir/code/$name"
-done
+"$runtime" -B "$source_dir/deploy/install_runtime.py" --private "$app_dir/code"
 
 if [[ -n "$restore" && ! -e "$app_dir/state/hunter.sqlite3" ]]; then
     "$runtime" - "$restore/hunter.sqlite3" "$app_dir/state/hunter.sqlite3" <<'PY'
@@ -53,7 +50,7 @@ PY
     done
 fi
 
-"$runtime" - "$app_dir" "$agents" "$runtime" <<'PY'
+plist_changes="$("$runtime" - "$app_dir" "$agents" "$runtime" <<'PY'
 from pathlib import Path
 import plistlib
 import sys
@@ -85,17 +82,25 @@ for name, entry, args, extra in (
         "Umask": 0o077,
         **extra,
     }
-    with staging.open("wb") as file:
-        plistlib.dump(data, file)
+    encoded = plistlib.dumps(data)
+    if path.is_file() and path.read_bytes() == encoded:
+        continue
+    staging.write_bytes(encoded)
     staging.chmod(0o644)
     staging.replace(path)
+    print(name)
 PY
+)"
 
 for name in dashboard refresh; do
     label="com.ivan.job-hunter.$name"
     plist="$agents/$label.plist"
     /usr/bin/plutil -lint "$plist"
     if /bin/launchctl print "$domain/$label" >/dev/null 2>&1; then
+        # A running refresh can finish its transaction when its schedule is unchanged.
+        if [[ "$name" == "refresh" && "$plist_changes" != *refresh* ]]; then
+            continue
+        fi
         /bin/launchctl bootout "$domain/$label"
         sleep 1
     fi

@@ -1,6 +1,7 @@
 """Private loopback dashboard with persistent application status."""
 
 import argparse
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -37,7 +38,7 @@ class Dashboard(BaseHTTPRequestHandler):
             return self.respond(404)
         summary_path = Path(hunter.DB).resolve().parent / "last-run.json"
         summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.is_file() else {}
-        with hunter.db() as connection:
+        with closing(hunter.db()) as connection:
             page = markup(connection, summary, editable=True)
         return self.respond(200, page.encode(), "text/html; charset=utf-8")
 
@@ -63,7 +64,7 @@ class Dashboard(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             return self.respond(400)
         try:
-            with hunter.db() as connection:
+            with closing(hunter.db()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute("SELECT status FROM opportunity WHERE url=?", (url,)).fetchone()
                 if row is None:
@@ -91,7 +92,7 @@ class Dashboard(BaseHTTPRequestHandler):
         except (ValueError, LookupError, TypeError):
             return self.respond(400, "Не удалось прочитать письмо или текст.".encode())
         try:
-            with hunter.db() as connection:
+            with closing(hunter.db()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 counts = save_vacancies(connection, vacancies, from_email=content_type == "message/rfc822")
         except sqlite3.Error:

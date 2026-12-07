@@ -18,10 +18,7 @@ install -d -m 0700 -o job-hunter -g job-hunter "$state"
 install -d -m 0700 "$config"
 target="$app/releases/$version"
 install -d -m 0755 "$target"
-for file in hunter.py telegram_jobs.py public_telegram.py pipeline.py job_sources.py hh_auth.py hh_import.py matching.py report.py \
-            desk.py backup.py sources.csv opportunities.json telegram_channels.json profile.example.json; do
-    install -m 0644 "$root/$file" "$target/$file"
-done
+python3 -B "$root/deploy/install_runtime.py" "$target"
 ln -sTfn "$target" "$app/.current-next"
 mv -Tf "$app/.current-next" "$app/current"
 for unit in job-hunter.service job-hunter.timer job-hunter-dashboard.service; do

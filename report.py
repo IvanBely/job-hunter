@@ -1,17 +1,19 @@
-"""Render a self-contained Russian-language shortlist."""
+"""Render the dashboard, private snapshots and the public demo with the same UI assets."""
 
 from datetime import datetime
 from html import escape
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
+from matching import draft_and_score, is_unmatched_auto_record, profile_path
 
-KINDS = {
-    "employment": "Трудоустройство", "part_time": "Частичная занятость",
-    "contract_candidate": "Контракт", "one_off": "Разовый проект", "unknown": "Уточнить",
-}
+
+ASSETS = Path(__file__).resolve().parent / "demo"
 FORMATS = {"remote": "Удалённо", "hybrid": "Гибрид", "office": "Офис"}
+KINDS = {"employment": "Трудоустройство", "part_time": "Частичная занятость",
+         "contract_candidate": "Контракт", "one_off": "Разовый проект"}
 STATUSES = {
     "new": "Новое", "review": "На рассмотрении", "applied": "Отклик отправлен",
     "interview": "Собеседование", "offer": "Оффер", "rejected": "Отказ", "archived": "Архив",
@@ -19,10 +21,15 @@ STATUSES = {
 
 
 def safe_url(url):
-    parts = urlsplit(url)
-    if parts.scheme in {"http", "https"} and parts.hostname and not parts.username:
-        return escape(url, quote=True)
-    return "#"
+    if not isinstance(url, str) or any(ord(char) < 32 or char == chr(92) for char in url):
+        return None
+    try:
+        parts = urlsplit(url)
+        if parts.scheme in {"http", "https"} and parts.hostname and parts.username is None:
+            return url
+    except ValueError:
+        pass
+    return None
 
 
 def pay(item):
@@ -43,211 +50,170 @@ def pay(item):
     return " ".join(str(part) for part in (text, code, units.get(item.get("pay_unit")), taxes.get(item.get("tax"))) if part)
 
 
+def job_view(item):
+    kind = item.get("type")
+    group = "Вакансия" if kind == "employment" else "Проект" if kind in KINDS else "Уточнить"
+    company = item.get("company") or "Компания не указана"
+    initials = "".join(word[0].upper() for word in company.split()[:2]) if item.get("company") else "—"
+    origins = []
+    seen = set()
+    for origin in [{"url": item["url"], "source": "Открыть объявление"}, *(item.get("origins") or [])]:
+        url = safe_url(origin.get("url"))
+        if url and url not in seen:
+            origins.append({"url": url, "label": origin.get("source") or "Источник"})
+            seen.add(url)
+    return {
+        "id": item["url"], "title": item["title"], "company": company, "initials": initials,
+        "color": 0, "source": item.get("source") or "", "origins": origins,
+        "mode": FORMATS.get(item.get("work_format"), "Не указан"), "kind": group,
+        "engagement": KINDS.get(kind, "Уточнить условия"), "location": item.get("location") or "Не указана",
+        "posted": (item.get("published") or "")[:10], "checked": (item.get("checked") or "")[:10],
+        "salary": pay(item),
+        "status": item["status"], "priority": item.get("priority"),
+        "score": item.get("score"), "score_breakdown": item.get("score_breakdown") or [],
+        "matches": item.get("matches") or [], "stack": item.get("skills") or [],
+        "description": item.get("source_excerpt") or item.get("description") or "",
+        "tasks": item.get("tasks") or [], "analysis": item.get("analysis") or "",
+        "nextAction": item.get("next_action") or "", "letter": item.get("letter") or "",
+        "unverified": item.get("availability") in {"telegram_post_unverified", "hh_import_unverified"},
+        "screenedOut": item["status"] == "new" and not item["tracked"] and is_unmatched_auto_record(item),
+    }
+
+
+def current_profile(connection):
+    # The snapshot CLI can open a different database from the running desk.
+    database = connection.execute("PRAGMA database_list").fetchone()[2]
+    try:
+        profile = json.loads(profile_path(database).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return profile if isinstance(profile, dict) else None
+
+
+def explain_prior_score(item, profile):
+    """Reconstruct only when recorded inputs and outputs corroborate the current calculation."""
+    if not profile or not isinstance(item.get("matches"), list) or not isinstance(item.get("score"), int):
+        return None
+    try:
+        for key in ("checked", "published"):
+            datetime.fromisoformat(item[key])
+        calculated = draft_and_score(item.copy(), profile, item["checked"])
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    if calculated["score"] == item["score"] and calculated["matches"] == item["matches"]:
+        return calculated["score_breakdown"]
+    return None
+
+
 def records(connection):
-    data = [json.loads(row["payload"]) | {"status": row["status"]}
-            for row in connection.execute("SELECT payload, status FROM opportunity")]
-    return sorted(data, key=lambda item: (
-        item.get("status") in {"rejected", "archived"},
-        -(item.get("score") or {"A": 76, "B": 58, "C": 40}.get(item.get("priority"), 0)),
-        -int((item.get("published") or item.get("checked") or "2000-01-01")[:10].replace("-", ""))
-    ))
+    # Keep prior, untracked, out-of-profile records accessible under «Все статусы».
+    rows = connection.execute("""
+        SELECT o.url, o.payload, o.status,
+               o.url IN (SELECT url FROM application_event) AS tracked
+          FROM opportunity o ORDER BY o.url
+    """)
+    jobs = []
+    profile = current_profile(connection)
+    for row in rows:
+        item = json.loads(row["payload"]) | {key: row[key] for key in ("url", "status", "tracked")}
+        job = job_view(item)
+        if not job["score_breakdown"]:
+            explanation = explain_prior_score(item, profile)
+            if explanation:
+                job["score_breakdown"] = explanation
+                job["scoreReconstructed"] = True
+        jobs.append(job)
+    # Stable ties prefer the more recent posting. Unscored imports go after ranked records.
+    jobs.sort(key=lambda job: job["posted"], reverse=True)
+    jobs.sort(key=lambda job: job["score"] if isinstance(job["score"], (int, float)) else -1, reverse=True)
+    return jobs
 
 
 def source_summary(entry):
-    if entry["status"] == "ok":
+    status = entry.get("status")
+    if status == "disabled":
+        return "Не подключён" if entry.get("source") == "HeadHunter" else "Отключён"
+    if status == "ok":
         suffix = f" · {entry['channels']} лент" if "channels" in entry else ""
         count = entry.get("seen")
         return f"{count} записей{suffix}" if isinstance(count, int) else "Обновлён"
-    if entry["status"] == "partial":
-        return f'{entry["seen"]} записей · источник обновлён частично ({entry["detail"]})'
-    return entry.get("detail", "Ошибка источника")
+    if status == "partial":
+        return f'{entry.get("seen", 0)} записей · частично обновлён ({entry.get("detail", "")})'
+    return str(entry.get("detail") or "Ошибка источника")
 
 
-HH_IMPORT = """
-<details class="hh-import">
-  <summary>Добавить вакансии HeadHunter</summary>
-  <form id="hh-import">
-    <label for="hh-links">Скопированные ссылки на вакансии</label>
-    <textarea id="hh-links" rows="3" placeholder="https://hh.ru/vacancy/…"></textarea>
-    <label for="hh-email">Или письмо автопоиска HH (.eml)</label>
-    <input id="hh-email" type="file" accept=".eml,message/rfc822">
-    <button type="submit" class="copy">Добавить в подборку</button>
-    <p id="hh-import-status" role="status"></p>
-    <a id="hh-refresh" href="/" hidden>Обновить список вакансий</a>
-  </form>
-</details>
-"""
+def source_details(summary):
+    entries = summary.get("sources") or []
+    if not entries:
+        return ""
+    rows = "".join(
+        f'<div><dt>{escape(str(entry.get("source", "")))}</dt><dd>{escape(source_summary(entry))}</dd></div>'
+        for entry in entries
+    )
+    return f'<details class="local-tools"><summary>Источники</summary><dl>{rows}</dl></details>'
+
+
+def json_block(identifier, value):
+    # Script elements contain raw text even when type=application/json.
+    data = json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+    return f'<script type="application/json" id="{identifier}">{data}</script>'
+
+
+def render_page(jobs, mode, summary=None):
+    if mode not in {"live", "snapshot", "demo"}:
+        raise ValueError(f"Unknown dashboard mode: {mode}")
+    summary = summary or {}
+    demo = mode == "demo"
+    live = mode == "live"
+    badge = {"live": "Локально", "snapshot": "Снимок", "demo": "Демо"}[mode]
+    intro = "Вакансии и проекты на вымышленных примерах." if demo else "Вакансии и проекты из вашей подборки."
+    if summary.get("date"):
+        intro += " Обновлено " + str(summary["date"]) + "."
+    actions = ('<a class="repo-link" href="https://github.com/IvanBely/job-hunter-app" target="_blank" rel="noopener">GitHub</a>'
+               '<button class="reset" id="reset" type="button" aria-label="Сбросить демо">'
+               '<span class="symbol" aria-hidden="true">↻</span>Сбросить</button>') if demo else ""
+    tools = source_details(summary)
+    if live:
+        tools = (ASSETS / "local-tools.html").read_text(encoding="utf-8") + tools
+    scripts = {"mode": mode, "statuses": STATUSES}
+    priority_filter = (
+        '<label class="pick"><span class="visually-hidden">Приоритет</span><select id="priority">'
+        '<option value="">Все приоритеты</option><option>A</option><option>B</option><option>C</option>'
+        '</select></label>'
+    )
+    inserts = {
+        "<!-- TITLE -->": "<title>Job Hunter</title>",
+        "<!-- DASHBOARD_STYLE -->": f'<style>\n{(ASSETS / "style.css").read_text(encoding="utf-8").rstrip()}\n</style>',
+        "<!-- MODE_BADGE -->": f'<span class="demo-badge">{badge}</span>',
+        "<!-- TOP_ACTIONS -->": actions,
+        "<!-- INTRO -->": f"<p>{escape(intro)}</p>",
+        "<!-- PRIORITY_FILTER -->": priority_filter if mode == "snapshot" else "",
+        "<!-- LOCAL_TOOLS -->": f'<div class="tools-bar">{tools}</div>' if tools else "",
+        "<!-- DASHBOARD_DATA -->": json_block("fixtures", jobs) + "\n" + json_block("dashboard-config", scripts),
+        "<!-- LOCAL_APP -->": f'<script>\n{(ASSETS / "local.js").read_text(encoding="utf-8").rstrip()}\n</script>' if live else "",
+        "<!-- DASHBOARD_APP -->": f'<script>\n{(ASSETS / "app.js").read_text(encoding="utf-8").rstrip()}\n</script>',
+    }
+    template = (ASSETS / "index.template.html").read_text(encoding="utf-8").splitlines()
+    markers = [line.strip() for line in template]
+    for marker in inserts:
+        if markers.count(marker) != 1:
+            raise ValueError(f"{marker} must appear once in the dashboard template")
+    return "\n".join(inserts.get(line.strip(), line) for line in template) + "\n"
 
 
 def markup(connection, summary, editable=False):
-    e = lambda value: escape(str(value or ""), quote=True)
-    data = records(connection)
-    groups = {
-        "job": sum(item.get("type") == "employment" for item in data),
-        "project": sum(item.get("type") in {"contract_candidate", "one_off", "part_time"} for item in data),
-        "unknown": sum(item.get("type") not in {"employment", "contract_candidate", "one_off", "part_time"} for item in data),
-    }
-    tabs = (
-        ("all", "Все предложения", len(data)), ("job", "Основная работа", groups["job"]),
-        ("project", "Проекты и подработка", groups["project"]), ("unknown", "Уточнить условия", groups["unknown"]),
-    )
-    buttons = "".join(
-        f'<button type="button" class="tab" data-filter="{name}" aria-pressed="{str(name == "all").lower()}">'
-        f'{label} <span>{count}</span></button>' for name, label, count in tabs
-    )
-    chips = "".join(
-        f'<li><b>{e(entry["source"])}</b> {e(source_summary(entry))}</li>' for entry in summary.get("sources", [])
-    )
-    dates = e(summary.get("date", ""))
-    cards = []
-    for item in data:
-        kind = item.get("type") or "unknown"
-        status = item.get("status") or "new"
-        group = "job" if kind == "employment" else "project" if kind in {"contract_candidate", "one_off", "part_time"} else "unknown"
-        company = e(item.get("company"))
-        url = item["url"]
-        origins = [origin for origin in item.get("origins", []) if origin["url"] != url]
-        links = "".join(f' <a href="{safe_url(origin["url"])}" target="_blank" rel="noopener">{e(origin["source"])}</a>'
-                        for origin in origins[:5])
-        notes = [
-            item.get("source"), KINDS.get(kind, "Уточнить"),
-            FORMATS.get(item.get("work_format")), item.get("location"),
-            (item.get("published") or "")[:10] or None,
-        ]
-        if item.get("availability") in {"telegram_post_unverified", "hh_import_unverified"}:
-            notes.append("Актуальность проверить")
-        match = f'<p>{e(item["analysis"])}</p>' if item.get("analysis") else ""
-        action = f'<p class="next">{e(item["next_action"])}</p>' if item.get("next_action") else ""
-        draft = (f'<details><summary>Черновик отклика</summary><p class="letter">{e(item["letter"])}</p>'
-                 '<button type="button" class="copy">Скопировать</button></details>') if item.get("letter") else ""
-        status_select = ""
-        if editable:
-            options = "".join(f'<option value="{key}" {"selected" if key == status else ""}>{value}</option>'
-                              for key, value in STATUSES.items())
-            status_select = f'<label class="sr-only">Статус</label><select class="set-status">{options}</select>'
-        else:
-            status_select = f'<span class="status">{e(STATUSES.get(status))}</span>'
-        cards.append(f'''<article data-group="{group}" data-status="{e(status)}" data-url="{e(url)}">
-  <div class="meta">{e(" · ".join(str(x) for x in notes if x))}</div>
-  <h2>{company + " · " if company else ""}{e(item["title"])}</h2>
-  <div class="pay">{e(pay(item))}</div>
-  {match}{action}{draft}
-  <div class="links"><a href="{safe_url(url)}" target="_blank" rel="noopener">Открыть объявление</a>{links}{status_select}</div>
-</article>''')
-    return f'''<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Job Hunter</title>
-<style>
-:root{{--paper:#f5f4ed;--ink:#172a27;--muted:#4a625e;--accent:#0f674f;--line:#d3dcd4;--white:#fff}}
-*{{box-sizing:border-box}} body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}
-main{{max-width:1060px;margin:auto;padding:40px 22px 65px}} header{{padding:25px 0 16px}} h1{{font:700 clamp(42px,8vw,82px)/.95 Georgia,serif;letter-spacing:-.06em;margin:0 0 16px}}
-header p,.meta,.next,.status{{color:var(--muted)}} ul{{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}} li,.tab{{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--white)}}
-.controls{{display:flex;gap:9px;flex-wrap:wrap;padding:16px 0}} button,select,input{{font:inherit;color:inherit}} button{{cursor:pointer}} input,select{{padding:9px;border-radius:8px;border:1px solid var(--line);background:#fff}} input{{flex:1;min-width:215px}}
-.tab[aria-pressed=true]{{background:var(--accent);color:white;border-color:var(--accent)}} .tab span{{padding-left:.2em;opacity:.85}}
-article{{background:var(--white);border:1px solid var(--line);border-left:4px solid #6fae91;border-radius:13px;padding:21px 24px;margin:12px 0}} article[data-group=project]{{border-left-color:#cd9f43}}
-h2{{font-size:clamp(20px,3vw,27px);line-height:1.16;margin:.35rem 0}} article p{{margin:.55em 0;white-space:pre-wrap}} .pay{{font-weight:680}}
-.meta,.links,.status{{font-size:.875em}} a{{color:var(--accent);text-underline-offset:.2em}} .links{{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}} .status,.links select{{margin-left:auto}}
-summary{{cursor:pointer;color:var(--accent)}} details{{margin:12px 0}} .copy{{padding:6px 11px;background:white;border-radius:7px;border:1px solid var(--line)}}
-.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-.hh-import{{padding:13px;border:1px solid var(--line);border-radius:8px;background:var(--white)}}
-.hh-import form{{display:grid;gap:8px;margin:10px 0 0}}
-.hh-import textarea{{font:inherit;padding:8px;resize:vertical;border:1px solid var(--line);border-radius:6px}}
-.hh-import button{{justify-self:start}}
-.hh-import p:empty{{display:none}}
-@media(max-width:600px){{main{{padding:16px 12px 40px}} article{{padding:17px}} .status{{margin-left:0}}}}
-</style></head>
-<body><main>
-<header><h1>Job Hunter</h1><p>Подборка вакансий и проектов · {dates}</p><ul>{chips}</ul></header>
-{HH_IMPORT if editable else ""}
-<div class="controls" role="group" aria-label="Тип предложения">{buttons}</div>
-<div class="controls"><input id="q" type="search" aria-label="Поиск по вакансиям" placeholder="Компания, стек или задача">
-<select id="status" aria-label="Фильтр по статусу"><option value="">Активные в трекере</option>
-<option value="all">Все статусы</option><option value="new">Новое</option><option value="review">На рассмотрении</option>
-<option value="applied">Отклик отправлен</option><option value="interview">Собеседование</option>
-<option value="offer">Оффер</option><option value="rejected">Отказ</option><option value="archived">Архив</option></select></div>
-<p id="count" aria-live="polite"></p><section aria-label="Предложения">{"".join(cards)}</section></main>
-<script>
-const q = document.getElementById("q"), filterStatus = document.getElementById("status");
-const count = document.getElementById("count"), tabs = [...document.querySelectorAll(".tab")];
-const cards = [...document.querySelectorAll("article")];
-let group = "all";
-function filter() {{
-  let matches = 0;
-  for (const card of cards) {{
-    const status = card.dataset.status;
-    const selected = filterStatus.value;
-    const validStatus = selected === "all" || (selected ? status === selected : !["archived","rejected"].includes(status));
-    card.hidden = !validStatus || (group !== "all" && card.dataset.group !== group)
-      || !card.textContent.toLowerCase().includes(q.value.trim().toLowerCase());
-    if (!card.hidden) matches++;
-  }}
-  count.textContent = matches ? "Показано " + matches : "По выбранным условиям ничего нет";
-}}
-for (const tab of tabs) tab.addEventListener("click", () => {{
-  group = tab.dataset.filter;
-  for (const element of tabs) element.setAttribute("aria-pressed", element === tab);
-  filter();
-}});
-q.addEventListener("input", filter); filterStatus.addEventListener("change", filter); filter();
-for (const button of document.querySelectorAll(".copy")) button.addEventListener("click", async () => {{
-  const letter = button.parentElement.querySelector(".letter").textContent;
-  try {{ await navigator.clipboard.writeText(letter); button.textContent = "Скопировано"; }}
-  catch {{ const range = document.createRange(); range.selectNodeContents(button.parentElement.querySelector(".letter"));
-    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-    button.textContent = "Текст выделен"; }}
-}});
-for (const field of document.querySelectorAll(".set-status")) field.addEventListener("change", async () => {{
-  const card = field.closest("article"), old = card.dataset.status;
-  field.disabled = true;
-  try {{
-    const result = await fetch("/status", {{method:"POST", headers:{{"Content-Type":"application/json"}},
-        body:JSON.stringify({{url:card.dataset.url,status:field.value}})}});
-    if (!result.ok) throw new Error();
-    card.dataset.status = field.value; filter();
-  }} catch {{ field.value = old; alert("Статус не сохранён. Попробуйте ещё раз."); }}
-  finally {{ field.disabled = false; }}
-}});
-const importer = document.getElementById("hh-import");
-if (importer) importer.addEventListener("submit", async (event) => {{
-  event.preventDefault();
-  const links = document.getElementById("hh-links");
-  const attachment = document.getElementById("hh-email");
-  const status = document.getElementById("hh-import-status");
-  const reload = document.getElementById("hh-refresh");
-  const button = event.submitter;
-  const file = attachment.files[0], content = links.value.trim();
-  if ((!file && !content) || (file && content)) {{
-    status.textContent = "Для одного импорта выберите письмо или вставьте ссылки.";
-    return;
-  }}
-  button.disabled = true;
-  status.textContent = "Читаю вакансии…";
-  try {{
-    const response = await fetch("/import/hh", {{
-      method: "POST",
-      headers: {{"Content-Type": file ? "message/rfc822" : "text/plain"}},
-      body: file || content,
-    }});
-    if (!response.ok) {{
-      status.textContent = await response.text() || "Импорт не удался.";
-      return;
-    }}
-    const result = await response.json();
-    status.textContent = `Добавлено ${{result.new}}, обновлено ${{result.updated}}, уже в подборке ${{result.existing}}.`;
-    reload.hidden = false;
-    links.value = "";
-    attachment.value = "";
-  }} catch {{
-    status.textContent = "Панель не смогла прочитать письмо или ссылки.";
-  }} finally {{
-    button.disabled = false;
-  }}
-}});
-</script></body></html>'''
+    return render_page(records(connection), "live" if editable else "snapshot", summary)
 
 
 def write_report(connection, destination, summary):
     target = Path(destination)
-    temporary = target.with_suffix(".html.tmp")
-    temporary.write_text(markup(connection, summary), encoding="utf-8")
-    temporary.replace(target)
+    page = markup(connection, summary)
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as handle:
+            temporary = Path(handle.name)
+            handle.write(page)
+        temporary.replace(target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
