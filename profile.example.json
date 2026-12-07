@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "Java",
+    "Spring Boot",
+    "Kafka",
+    "PostgreSQL",
+    "SQL",
+    "Kubernetes",
+    "Docker",
+    "ClickHouse",
+    "REST",
+    "микросервисы"
+  ],
+  "reference_monthly_rub": 200000,
+  "reference_project_rub": 10000
+}
