@@ -11,7 +11,14 @@ if ! is_ready; then
     domain="gui/$(id -u)"
     label="com.ivan.job-hunter.dashboard"
     if ! /bin/launchctl print "$domain/$label" >/dev/null 2>&1; then
-        /bin/launchctl bootstrap "$domain" "$HOME/Library/LaunchAgents/$label.plist"
+        plist="$HOME/Library/LaunchAgents/$label.plist"
+        if [[ ! -f "$plist" ]]; then
+            script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+            printf 'Для первого запуска нужен Python 3.10+. Выполните в Терминале:\n  bash %q\n' "$script_dir/install-mac.sh" >&2
+            printf '%s\n' 'Потом откройте Job Hunter ещё раз. Команды для первого сбора есть в README.' >&2
+            exit 1
+        fi
+        /bin/launchctl bootstrap "$domain" "$plist"
     fi
     /bin/launchctl kickstart "$domain/$label" 2>/dev/null || true
     for attempt in {1..10}; do
