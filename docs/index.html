@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Интерактивная демонстрация Job Hunter на шести вымышленных вакансиях и проектах.">
+  <title>Подборка предложений · Job Hunter</title>
+  <style>
+    :root {
+      --canvas: #f5f6f1; --paper: #fff; --ink: #18271f; --subtle: #52635a;
+      --line: #d3dbd1; --forest: #164b38; --deep: #12392e; --mint: #e2efde;
+      --serif: 'STIX Two Text', 'Georgia', 'Times New Roman', serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font: 1rem/1.48 var(--sans); }
+    button, select, input { font: inherit; color: inherit; }
+    button, select { cursor: pointer; }
+    button { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid #347ac5; outline-offset: 3px;
+    }
+    [hidden] { display: none !important; }
+    .wrap { max-width: 1330px; padding-inline: clamp(18px, 4vw, 64px); margin-inline: auto; }
+    .skip { position: absolute; left: 1rem; top: -5rem; z-index: 3; background: white; color: var(--forest); padding: .6rem; }
+    .skip:focus { top: .5rem; }
+    header { background: var(--deep); color: #fff; }
+    .top { min-height: 65px; display: flex; align-items: center; gap: 16px; }
+    .brand { display: flex; gap: 11px; align-items: center; font-weight: 720; font-size: 1.25rem; letter-spacing: -.055em; }
+    .mark { position: relative; display: inline-block; width: 25px; height: 25px; transform: rotate(-9deg); }
+    .mark::before, .mark::after { content: ''; position: absolute; display: block; border-radius: 2px; background: #d5ef91; }
+    .mark::before { width: 9px; height: 18px; top: 6px; left: 2px; transform: skewY(-25deg); }
+    .mark::after { width: 9px; height: 23px; top: 0; left: 14px; transform: skewY(-25deg); }
+    .demo-badge { border: 1px solid #527565; padding: 3px 9px; color: #dfeddb; font-size: .79rem; border-radius: 4px; }
+    .reset { margin-left: auto; border: 0; padding: 6px 0 6px 8px; background: transparent; color: #e4eee6; font-size: .875rem; }
+    .reset:hover { text-decoration: underline; }
+    .reset .symbol { font-size: 1.2em; margin-right: .25em; }
+    .intro { padding-top: clamp(27px, 4vw, 48px); padding-bottom: 25px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font: 500 clamp(2.4rem, 5vw, 4rem)/1.07 var(--serif); letter-spacing: -.05em; }
+    .intro p { color: var(--subtle); margin-top: 9px; }
+    .tabs { display: flex; flex-wrap: wrap; align-items: end; gap: 22px; border-bottom: 1px solid var(--line); }
+    .tab { border: 0; background: transparent; padding: 7px 0 12px; position: relative; color: var(--subtle); font-weight: 580; }
+    .tab[aria-pressed=true] { color: var(--forest); }
+    .tab[aria-pressed=true]::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 3px; background: var(--forest); }
+    .tab span { margin-left: 4px; font-size: .78rem; min-width: 1.35rem; padding: 2px 6px; background: #e7eae3; color: #506153; border-radius: 4px; font-variant-numeric: tabular-nums; }
+    .tab[aria-pressed=true] span { background: #dce8d7; color: #214f38; }
+    .filters { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(150px, .34fr) minmax(170px, .39fr); gap: 12px; padding-block: 18px 22px; }
+    .search, .pick { position: relative; min-width: 0; }
+    .search-icon { position: absolute; left: 15px; top: 13px; width: 13px; height: 13px; border: 1.7px solid #66796c; border-radius: 50%; pointer-events: none; }
+    .search-icon::after { content: ''; position: absolute; width: 7px; height: 1.7px; top: 10px; left: 9px; background: #66796c; transform: rotate(45deg); }
+    .filters input, select { height: 44px; width: 100%; background: #fff; border: 1px solid #c8d1c7; border-radius: 7px; }
+    .filters input { padding: 0 12px 0 41px; }
+    .filters input::placeholder { color: #617267; }
+    .pick select { appearance: none; padding: 0 34px 0 13px; }
+    .pick::after { content: ''; position: absolute; right: 16px; top: 17px; width: 7px; height: 7px; border-right: 1.5px solid var(--subtle); border-bottom: 1.5px solid var(--subtle); transform: rotate(45deg); pointer-events: none; }
+    .board { display: grid; grid-template-columns: minmax(290px, .78fr) minmax(380px, 1.32fr); gap: 24px; align-items: start; padding-bottom: 48px; }
+    .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin: 0 2px 9px; }
+    .list-head h2 { font-size: .96rem; font-weight: 660; }
+    .sort { color: var(--subtle); font-size: .79rem; }
+    .cards { display: grid; gap: 8px; }
+    .job { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 13px; background: var(--paper); display: grid; gap: 5px; transition: background .12s, border-color .12s; }
+    .job:hover { border-color: #70977f; background: #fbfdf8; }
+    .job[aria-current=true] { background: #edf4e9; border-color: #698f73; box-shadow: inset 3px 0 0 #30634b; }
+    .job-top { display: flex; align-items: center; gap: 8px; }
+    .monogram { display: inline-grid; place-items: center; flex: none; border-radius: 7px; width: 27px; height: 27px; font-size: .75rem; font-weight: 750; letter-spacing: -.035em; }
+    .c0 { background: #dceac9; color: #31522c; } .c1 { background: #dce9ef; color: #344f67; }
+    .c2 { background: #f1e1cc; color: #714d27; } .c3 { background: #e1dfee; color: #52466e; }
+    .c4 { background: #f1dedb; color: #764e46; } .c5 { background: #d9eae1; color: #386250; }
+    .company { font-size: .85rem; color: var(--subtle); }
+    .score { margin-left: auto; color: var(--forest); background: #e0eddf; border-radius: 4px; font: 600 .76rem/1.5 var(--sans); padding: 2px 6px; white-space: nowrap; }
+    .job-title { font-size: 1.04rem; font-weight: 670; line-height: 1.29; letter-spacing: -.018em; }
+    .job-meta { color: var(--subtle); font-size: .85rem; }
+    .job-meta .state { color: var(--forest); }
+    .detail { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; scroll-margin-top: 12px; }
+    .d-hero { position: relative; background: #e3eddf; padding: clamp(23px, 3vw, 38px); border-bottom: 1px solid var(--line); }
+    .d-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+    .d-top .monogram { background: var(--deep); color: #f2f6e8; width: 41px; height: 41px; font-size: 1rem; border-radius: 11px; }
+    .d-company { color: #304c39; font-weight: 630; font-size: .96rem; }
+    .d-kind { margin-left: auto; color: #3a5543; font-size: .83rem; border: 1px solid #aebfac; padding: 3px 9px; border-radius: 20px; }
+    .d-title { font: 500 clamp(2rem, 3.4vw, 3.2rem)/1.08 var(--serif); letter-spacing: -.045em; overflow-wrap: anywhere; margin: 19px 0 9px; }
+    .salary { font-size: clamp(1.05rem, 1.7vw, 1.27rem); font-weight: 650; color: var(--forest); }
+    .detail-line { display: flex; flex-wrap: wrap; gap: 4px 13px; color: #435b4b; font-size: .87rem; margin-top: 13px; }
+    .detail-line span:not(:first-child)::before { content: '·'; margin-right: 12px; color: #506454; }
+    .d-body { padding: 19px clamp(21px, 3vw, 38px) 25px; }
+    .section { margin-top: 20px; }
+    .d-body h3, .status-legend { font-size: .95rem; font-weight: 700; margin-bottom: 7px; }
+    .d-body p, .tasks { line-height: 1.55; }
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; }
+    .tags li { border: 1px solid var(--line); background: #f6f7f3; color: #384b3e; border-radius: 5px; padding: 2px 8px; font-size: .8rem; }
+    .match-summary { color: var(--forest); font-size: .92rem; }
+    .tasks { margin: 0; padding-left: 1.2rem; }
+    .tasks li { padding-left: 3px; }
+    .tasks li + li { margin-top: 4px; }
+    .status-form { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .status-legend { padding: 0; }
+    .status-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .status-pills label { position: relative; cursor: pointer; }
+    .status-pills input, .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .status-pills span { display: block; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font-size: .85rem; }
+    .status-pills input:checked + span { background: var(--forest); border-color: var(--forest); color: #fff; }
+    .status-pills input:focus-visible + span { outline: 3px solid #347ac5; outline-offset: 2px; }
+    .draft { margin-top: 21px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .draft summary { cursor: pointer; color: var(--forest); font-weight: 650; width: fit-content; padding: 4px 0; }
+    .draft-text { margin-top: 9px; white-space: pre-line; background: #f4f6f1; border-radius: 7px; padding: 12px 14px; }
+    .source { color: var(--subtle); font-size: .84rem; margin-top: 18px; }
+    .empty { border: 1px dashed #a7b7a8; border-radius: 9px; padding: 22px; background: #fbfcf9; }
+    .empty h3 { font-size: 1.1rem; margin-bottom: 5px; }
+    .empty p { color: var(--subtle); }
+    .text-action { background: transparent; border: 0; color: var(--forest); font-weight: 620; text-decoration: underline; padding: 8px 0; }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--deep); border-radius: 8px; color: white; padding: 10px 15px; max-width: calc(100vw - 28px); width: max-content; z-index: 4; box-shadow: 0 4px 18px #152b1d29; }
+    .toast:empty { display: none; }
+    .mobile-back { display: none; }
+    @media (max-width: 820px) {
+      .wrap { padding-inline: 20px; }
+      .board { gap: 14px; grid-template-columns: minmax(245px, .82fr) minmax(320px, 1.25fr); }
+      .filters { grid-template-columns: minmax(180px, 1fr) 145px 158px; }
+    }
+    @media (max-width: 670px) {
+      .top { min-height: 56px; gap: 12px; }
+      .intro { padding: 27px 0 19px; }
+      .wrap { padding-inline: 15px; }
+      .tabs { gap: 15px; }
+      .tab { font-size: .94rem; }
+      .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding-block: 13px 15px; }
+      .search { grid-column: 1 / -1; }
+      .pick select { font-size: .9rem; }
+      .board { display: block; }
+      .board:not(.show-details) .detail, .board.show-details .list { display: none; }
+      .mobile-back { display: inline-block; padding: 7px 0 12px; }
+      .d-hero { padding: 19px; }
+    }
+    @media (max-width: 350px) {
+      .tab { font-size: .87rem; } .tabs { gap: 10px; } .reset { font-size: .8rem; } .wrap { padding-inline: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к подборке</a>
+  <header><div class="wrap top">
+    <span class="brand"><i class="mark" aria-hidden="true"></i>Job Hunter</span>
+    <span class="demo-badge">Демо</span>
+    <button class="reset" id="reset" type="button"><span class="symbol" aria-hidden="true">↻</span>Сбросить демо</button>
+  </div></header>
+  <main class="wrap" id="content">
+    <section class="intro" aria-labelledby="heading">
+      <h1 id="heading">Подборка предложений</h1>
+      <p>Вакансии и компании вымышлены. Попробуйте выбрать проект и отметить отклик.</p>
+    </section>
+    <div class="tabs" role="group" aria-label="Тип предложения" id="kinds"></div>
+    <div class="filters" role="search" aria-label="Поиск и фильтры">
+      <label class="search"><span class="visually-hidden">Поиск по названию, компании или стеку</span><i class="search-icon" aria-hidden="true"></i><input id="query" type="search" placeholder="Должность, компания или стек" autocomplete="off"></label>
+      <label class="pick"><span class="visually-hidden">Формат работы</span><select id="mode">
+        <option value="">Все форматы</option><option>Удалённо</option><option>Гибрид</option><option>Офис</option>
+      </select></label>
+      <label class="pick"><span class="visually-hidden">Фильтр по статусу</span><select id="filter-status">
+        <option value="">Все статусы</option><option value="new">Новое</option><option value="saved">На рассмотрении</option><option value="applied">Отклик отправлен</option>
+      </select></label>
+    </div>
+    <noscript><p>Для интерактивного демо включите JavaScript в браузере.</p></noscript>
+    <div id="board" class="board">
+      <section class="list" aria-labelledby="count"><div class="list-head"><h2 id="count" tabindex="-1" aria-live="polite"></h2><span class="sort">По убыванию рейтинга</span></div><div class="cards" id="cards"></div></section>
+      <div><button id="back" class="text-action mobile-back" type="button" hidden>Вернуться к подборке</button>
+      <article id="detail" class="detail" aria-label="Карточка предложения" hidden></article></div>
+    </div>
+  </main>
+  <div id="notice" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="application/json" id="fixtures">
+[
+  {
+    "id": "demo-01",
+    "title": "Senior Java-разработчик",
+    "company": "Мерка Листа",
+    "location": "Москва",
+    "mode": "Удалённо",
+    "kind": "Вакансия",
+    "salary": "300 000–370 000 ₽ в месяц",
+    "score": 87,
+    "stack": [
+      "Java 21",
+      "Spring Boot",
+      "PostgreSQL",
+      "Kafka"
+    ],
+    "description": "Команда разрабатывает сервис складских остатков для магазинов. Он помогает кассе и интернет-витрине видеть одно и то же доступное количество товара.",
+    "tasks": [
+      "Спроектировать обработку резервов, чтобы два заказа одновременно не забрали последний товар.",
+      "Сократить задержку между отменой заказа и появлением остатка на витрине."
+    ],
+    "source": "Хабр Карьера",
+    "initials": "МЛ",
+    "color": 0,
+    "posted": "Сегодня",
+    "status": "new",
+    "matches": [
+      "Java",
+      "Spring Boot",
+      "Kafka",
+      "PostgreSQL"
+    ],
+    "letter": "Здравствуйте! Заинтересовало ваше предложение «Senior Java-разработчик». По стеку совпадают Java, Spring Boot, Kafka, PostgreSQL. Могу рассказать о разработке серверных сервисов и интеграций. Буду рад обсудить проект и задачи команды."
+  },
+  {
+    "id": "demo-02",
+    "title": "Backend-разработчик Kotlin",
+    "company": "Тихий Рейс",
+    "location": "Санкт-Петербург",
+    "mode": "Гибрид",
+    "kind": "Вакансия",
+    "salary": "260 000–320 000 ₽ в месяц",
+    "score": 59,
+    "stack": [
+      "Kotlin",
+      "Spring Boot",
+      "PostgreSQL",
+      "Redis"
+    ],
+    "description": "Сервис распределяет заявки между экипажами доставки. В офисе команда вместе разбирает работу диспетчеров, остальную неделю можно работать из дома.",
+    "tasks": [
+      "Добавить перенос заявки между рейсами с сохранением истории изменений.",
+      "Ускорить выдачу списка свободных экипажей в час пик."
+    ],
+    "source": "Connect",
+    "initials": "ТР",
+    "color": 1,
+    "posted": "Сегодня",
+    "status": "saved",
+    "matches": [
+      "Spring Boot",
+      "PostgreSQL"
+    ],
+    "letter": "Здравствуйте! Заинтересовало ваше предложение «Backend-разработчик Kotlin». По стеку совпадают Spring Boot, PostgreSQL. Могу рассказать о разработке серверных сервисов и интеграций. Буду рад обсудить проект и задачи команды."
+  },
+  {
+    "id": "demo-03",
+    "title": "Интеграция каталога поставщика",
+    "company": "Лавка Версий",
+    "location": "Россия",
+    "mode": "Удалённо",
+    "kind": "Проект",
+    "salary": "140 000 ₽ за проект",
+    "score": 76,
+    "stack": [
+      "Java 17",
+      "Spring Boot",
+      "REST",
+      "PostgreSQL"
+    ],
+    "description": "Нужен подрядчик на три недели. У поставщика есть REST API с товарами и ценами, у магазина — тестовая витрина и согласованный формат каталога.",
+    "tasks": [
+      "Загружать изменившиеся товары и продолжать импорт после обрыва соединения.",
+      "Сдать тестовый импорт с отчётом по пропущенным карточкам."
+    ],
+    "source": "Telegram",
+    "initials": "ЛВ",
+    "color": 2,
+    "posted": "Вчера",
+    "status": "new",
+    "matches": [
+      "Java",
+      "Spring Boot",
+      "PostgreSQL",
+      "REST"
+    ],
+    "letter": "Здравствуйте! Меня заинтересовала задача «Интеграция каталога поставщика». Из описания задачи вижу знакомые области: Java, Spring Boot, PostgreSQL, REST. Предлагаю сначала согласовать требования и критерии приёмки, затем оценить объём. Подскажите, что уже реализовано и к какому сроку нужен результат?"
+  },
+  {
+    "id": "demo-04",
+    "title": "Java-разработчик, платежи",
+    "company": "Ритм Счёта",
+    "location": "Москва",
+    "mode": "Гибрид",
+    "kind": "Вакансия",
+    "salary": "до 340 000 ₽ в месяц",
+    "score": 67,
+    "stack": [
+      "Java 21",
+      "Spring Boot",
+      "Kafka",
+      "PostgreSQL"
+    ],
+    "description": "Сервис сверяет поступившие платежи с выставленными счетами. Операторам важно видеть, какие суммы совпали автоматически и где нужна ручная проверка.",
+    "tasks": [
+      "Обработать повторную доставку банковской выписки без дублирования платежей.",
+      "Вывести в API причины расхождений для рабочего места оператора."
+    ],
+    "source": "Хабр Карьера",
+    "initials": "РС",
+    "color": 3,
+    "posted": "2 дня назад",
+    "status": "applied",
+    "matches": [
+      "Java",
+      "Spring Boot",
+      "Kafka",
+      "PostgreSQL"
+    ],
+    "letter": "Здравствуйте! Заинтересовало ваше предложение «Java-разработчик, платежи». По стеку совпадают Java, Spring Boot, Kafka, PostgreSQL. Могу рассказать о разработке серверных сервисов и интеграций. Буду рад обсудить проект и задачи команды."
+  },
+  {
+    "id": "demo-05",
+    "title": "Ускорение отчёта продаж",
+    "company": "Шкала Полки",
+    "location": "Екатеринбург",
+    "mode": "Удалённо",
+    "kind": "Проект",
+    "salary": "4 500 ₽ в час",
+    "score": 72,
+    "stack": [
+      "PostgreSQL",
+      "SQL",
+      "Java 17",
+      "Grafana"
+    ],
+    "description": "Отчёт по продажам за квартал долго открывается после ночной загрузки. На старте доступны обезличенная копия базы и несколько типовых запросов.",
+    "tasks": [
+      "Снять планы выполнения на заданном наборе фильтров и найти самый дорогой этап.",
+      "Сравнить время и результаты отчёта до и после изменения запроса."
+    ],
+    "source": "Telegram",
+    "initials": "ШП",
+    "color": 4,
+    "posted": "3 дня назад",
+    "status": "saved",
+    "matches": [
+      "Java",
+      "PostgreSQL",
+      "SQL"
+    ],
+    "letter": "Здравствуйте! Меня заинтересовала задача «Ускорение отчёта продаж». Из описания задачи вижу знакомые области: Java, PostgreSQL, SQL. Предлагаю сначала согласовать требования и критерии приёмки, затем оценить объём. Подскажите, что уже реализовано и к какому сроку нужен результат?"
+  },
+  {
+    "id": "demo-06",
+    "title": "Java-разработчик платформы",
+    "company": "Кромка Ветра",
+    "location": "Казань",
+    "mode": "Офис",
+    "kind": "Вакансия",
+    "salary": "210 000–250 000 ₽ в месяц",
+    "score": 54,
+    "stack": [
+      "Java 17",
+      "RabbitMQ",
+      "Docker",
+      "JUnit 5"
+    ],
+    "description": "Команда делает платформу для испытательных стендов. Разработчики работают в офисе рядом с лабораторией, где можно проверить обработку показаний на реальном оборудовании.",
+    "tasks": [
+      "Добавить приём показаний от нового типа контроллера.",
+      "Покрыть интеграционными тестами обработку пропусков и повторов сообщений."
+    ],
+    "source": "Connect",
+    "initials": "КВ",
+    "color": 5,
+    "posted": "4 дня назад",
+    "status": "new",
+    "matches": [
+      "Java",
+      "Docker"
+    ],
+    "letter": "Здравствуйте! Заинтересовало ваше предложение «Java-разработчик платформы». По стеку совпадают Java, Docker. Могу рассказать о разработке серверных сервисов и интеграций. Буду рад обсудить проект и задачи команды."
+  }
+]
+  </script>
+  <script>
+    'use strict';
+    const jobs = JSON.parse(document.getElementById('fixtures').textContent).sort((a, b) => b.score - a.score);
+    const statusNames = { new: 'Новое', saved: 'На рассмотрении', applied: 'Отклик отправлен' };
+    const storageKey = 'job-hunter.demo.status.v1';
+    const byId = id => document.getElementById(id);
+    const cards = byId('cards');
+    const detail = byId('detail');
+    const board = byId('board');
+    const back = byId('back');
+    const query = byId('query');
+    const mode = byId('mode');
+    const filterStatus = byId('filter-status');
+    const smallScreen = window.matchMedia('(max-width: 670px)');
+    let selected = jobs[0].id;
+    let kind = '';
+    let statuses = loadStatuses();
+    let notificationTimer;
+
+    function loadStatuses() {
+      const initial = Object.fromEntries(jobs.map(job => [job.id, job.status]));
+      try {
+        const previous = JSON.parse(localStorage.getItem(storageKey) || 'null');
+        for (const job of jobs) {
+          if (previous && Object.hasOwn(statusNames, previous[job.id])) initial[job.id] = previous[job.id];
+        }
+      } catch { /* The demo also works when storage is disabled. */ }
+      return initial;
+    }
+
+    function storeStatuses() {
+      try { localStorage.setItem(storageKey, JSON.stringify(statuses)); } catch { /* Keep this session usable. */ }
+    }
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function makeButton(className, text) {
+      const button = element('button', className, text);
+      button.type = 'button';
+      return button;
+    }
+
+    function notify(text) {
+      clearTimeout(notificationTimer);
+      byId('notice').textContent = text;
+      notificationTimer = setTimeout(() => { byId('notice').textContent = ''; }, 3000);
+    }
+
+    function normalize(text) { return text.toLocaleLowerCase('ru').replaceAll('ё', 'е'); }
+
+    function visibleJobs() {
+      const terms = normalize(query.value.trim()).split(/\s+/).filter(Boolean);
+      return jobs.filter(job => {
+        const searchable = normalize([job.title, job.company, ...job.stack].join(' '));
+        return (!kind || job.kind === kind) && (!mode.value || job.mode === mode.value)
+          && (!filterStatus.value || statuses[job.id] === filterStatus.value)
+          && terms.every(term => searchable.includes(term));
+      });
+    }
+
+    function listView() { board.classList.remove('show-details'); back.hidden = true; }
+
+    function clearFilters() {
+      query.value = ''; mode.value = ''; filterStatus.value = ''; kind = '';
+      listView(); render();
+    }
+
+    for (const [value, label] of [['', 'Все'], ['Вакансия', 'Вакансии'], ['Проект', 'Проекты']]) {
+      const button = makeButton('tab', label);
+      button.dataset.kind = value;
+      button.append(element('span', '', value ? jobs.filter(job => job.kind === value).length : jobs.length));
+      button.addEventListener('click', () => { kind = value; listView(); render(); });
+      byId('kinds').append(button);
+    }
+
+    function buildCard(job) {
+      const card = makeButton('job', '');
+      card.dataset.id = job.id;
+      card.setAttribute('aria-controls', 'detail');
+      card.setAttribute('aria-current', String(job.id === selected));
+      const top = element('span', 'job-top');
+      const badge = element('span', 'monogram c' + job.color, job.initials);
+      badge.setAttribute('aria-hidden', 'true');
+      const score = element('span', 'score', String(job.score) + ' / 100');
+      score.setAttribute('aria-label', 'Демонстрационный рейтинг ' + job.score + ' из 100');
+      score.title = 'Демонстрационный рейтинг для профиля Java/Kotlin';
+      top.append(badge, element('span', 'company', job.company), score);
+      const meta = element('span', 'job-meta', job.kind + ' · ' + job.mode);
+      if (statuses[job.id] !== 'new') meta.append(element('span', 'state', ' · ' + statusNames[statuses[job.id]]));
+      card.append(top, element('span', 'job-title', job.title), meta);
+      card.addEventListener('click', () => {
+        selected = job.id;
+        board.classList.add('show-details'); back.hidden = false;
+        for (const entry of cards.querySelectorAll('.job')) entry.setAttribute('aria-current', String(entry.dataset.id === selected));
+        renderDetail(job);
+        byId('detail-title').focus({ preventScroll: true });
+        if (smallScreen.matches) back.scrollIntoView({ block: 'start' });
+      });
+      return card;
+    }
+
+    function makeSection(title) {
+      const section = element('section', 'section');
+      section.append(element('h3', '', title));
+      return section;
+    }
+
+    function renderDetail(job) {
+      detail.hidden = false;
+      const hero = element('div', 'd-hero');
+      const top = element('div', 'd-top');
+      const badge = element('span', 'monogram', job.initials); badge.setAttribute('aria-hidden', 'true');
+      top.append(badge, element('span', 'd-company', job.company), element('span', 'd-kind', job.kind));
+      const title = element('h2', 'd-title', job.title); title.id = 'detail-title'; title.tabIndex = -1;
+      const facts = element('div', 'detail-line');
+      for (const text of [job.location, job.mode, job.posted]) facts.append(element('span', '', text));
+      hero.append(top, title, element('p', 'salary', job.salary), facts);
+
+      const body = element('div', 'd-body');
+      const status = element('fieldset', 'status-form');
+      status.append(element('legend', 'status-legend', 'Статус в трекере'));
+      const pills = element('div', 'status-pills');
+      for (const [value, label] of Object.entries(statusNames)) {
+        const choice = element('label');
+        const radio = element('input');
+        radio.type = 'radio'; radio.name = 'job-status'; radio.value = value; radio.checked = statuses[job.id] === value;
+        radio.addEventListener('change', () => {
+          statuses[job.id] = value; storeStatuses();
+          if (filterStatus.value && filterStatus.value !== value) {
+            listView(); render(); byId('count').focus();
+          } else {
+            const card = cards.querySelector('[data-id="' + job.id + '"]');
+            if (card) card.replaceWith(buildCard(job));
+          }
+          notify('Статус обновлён: ' + label.toLocaleLowerCase('ru') + '.');
+        });
+        choice.append(radio, element('span', '', label)); pills.append(choice);
+      }
+      status.append(pills);
+      const about = makeSection(job.kind === 'Проект' ? 'О проекте' : 'О вакансии');
+      about.append(element('p', '', job.description));
+      const stack = makeSection('Стек');
+      const tags = element('ul', 'tags'); for (const tech of job.stack) tags.append(element('li', '', tech)); stack.append(tags);
+      const responsibilities = makeSection('Задачи');
+      const tasks = element('ul', 'tasks'); for (const task of job.tasks) tasks.append(element('li', '', task)); responsibilities.append(tasks);
+      const draft = element('details', 'draft');
+      draft.append(element('summary', '', 'Черновик отклика'), element('p', 'draft-text', job.letter));
+      const match = makeSection('Совпадения с демопрофилем');
+      match.append(element('p', 'match-summary', job.matches.length ? job.matches.join(' · ') : 'Совпадений по стеку нет.'));
+      body.append(status, about, stack, match, responsibilities, draft, element('p', 'source', 'Пример источника · ' + job.source));
+      detail.replaceChildren(hero, body); detail.setAttribute('aria-labelledby', title.id);
+    }
+
+    function render() {
+      const result = visibleJobs();
+      if (!result.some(job => job.id === selected)) selected = result.length ? result[0].id : null;
+      byId('count').textContent = 'Найдено: ' + result.length;
+      for (const tab of byId('kinds').children) tab.setAttribute('aria-pressed', String(tab.dataset.kind === kind));
+      cards.replaceChildren(...result.map(buildCard));
+      if (selected) {
+        renderDetail(result.find(job => job.id === selected));
+      } else {
+        listView(); detail.hidden = true; detail.replaceChildren();
+        const empty = element('div', 'empty');
+        const button = makeButton('text-action', 'Сбросить фильтры');
+        button.addEventListener('click', () => { clearFilters(); query.focus(); });
+        empty.append(element('h3', '', 'Совпадений нет'), element('p', '', 'Попробуйте другой запрос или измените фильтры.'), button);
+        cards.append(empty);
+      }
+    }
+
+    back.addEventListener('click', () => {
+      listView();
+      const last = cards.querySelector('[aria-current=true]');
+      if (last) last.focus();
+    });
+    query.addEventListener('input', () => { listView(); render(); });
+    for (const select of [mode, filterStatus]) select.addEventListener('change', () => { listView(); render(); });
+    byId('reset').addEventListener('click', () => {
+      statuses = Object.fromEntries(jobs.map(job => [job.id, job.status])); storeStatuses();
+      selected = jobs[0].id; clearFilters(); notify('Исходные примеры восстановлены.');
+    });
+    render();
+  </script>
+</body>
+</html>
