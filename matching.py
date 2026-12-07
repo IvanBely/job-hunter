@@ -152,32 +152,45 @@ def draft_and_score(item, profile, checked):
     matching = [skill for skill in profile["skills"] if re.search(
         r"(?<!\w)" + re.escape(skill) + r"(?!\w)", evidence, re.I
     )]
-    score = 44 + 4 * min(len(matching), 6)
+    score_breakdown = []
+
+    def add(label, points):
+        score_breakdown.append({"label": label, "points": points})
+
+    add("Базовый балл", 44)
+    counted_skills = min(len(matching), 6)
+    add(f"Совпадения по стеку ({counted_skills} × 4)", 4 * counted_skills)
     grade = " ".join((item.get("grade") or "", title))
     if re.search(r"\bsenior\b|senior\+|ведущ|\btech lead\b", grade, re.I):
-        score += 12
+        add("Уровень Senior или Tech Lead", 12)
     elif re.search(r"\bmiddle\b|мидл", grade, re.I):
-        score += 6
+        add("Уровень Middle", 6)
     kind = item.get("type") or "unknown"
     if kind in {"part_time", "one_off"}:
-        score += 8
+        add("Частичная занятость или разовый проект", 8)
     if item.get("work_format") == "remote":
-        score += 8
+        add("Удалённый формат", 8)
     elif item.get("work_format") == "office":
-        score -= 5
+        add("Работа в офисе", -5)
     pay = max(item.get("pay_min") or 0, item.get("pay_max") or 0)
     if item.get("currency") == "RUB" and item.get("pay_unit") == "month" and pay:
-        score += 7 if pay >= profile["reference_monthly_rub"] else -4
+        if pay >= profile["reference_monthly_rub"]:
+            add("Месячная оплата достигает ориентира профиля", 7)
+        else:
+            add("Месячная оплата ниже ориентира профиля", -4)
     if kind == "one_off" and item.get("pay_unit") == "project" and pay and pay < profile["reference_project_rub"]:
-        score -= 9
+        add("Бюджет проекта ниже ориентира профиля", -9)
     published = item.get("published")
     if published:
         try:
             if (datetime.fromisoformat(checked).date() - datetime.fromisoformat(published).date()).days > 14:
-                score -= 9
+                add("Объявлению больше 14 дней", -9)
         except ValueError:
             pass
-    score = min(99, max(0, score))
+    raw_score = sum(part["points"] for part in score_breakdown)
+    score = min(99, max(0, raw_score))
+    if score != raw_score:
+        add("Ограничение шкалы 0–99", score - raw_score)
     missing = []
     if kind in {"unknown", "employment_or_contract"}:
         missing.append("тип занятости")
@@ -209,6 +222,7 @@ def draft_and_score(item, profile, checked):
         )
     item.update(
         score=score,
+        score_breakdown=score_breakdown,
         priority="A" if score >= 76 else "B" if score >= 57 else "C",
         analysis=("Совпадения по стеку: " + ", ".join(matching) + ".") if matching
                  else "Подходящее направление. Нужно сверить конкретные требования.",
