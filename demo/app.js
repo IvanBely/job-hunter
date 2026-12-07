@@ -53,12 +53,14 @@ function notify(text) {
 function normalize(text) { return text.toLocaleLowerCase('ru').replaceAll('ё', 'е'); }
 
 function visibleJobs() {
-  const terms = normalize(query.value.trim()).split(/\s+/).filter(Boolean);
+  const search = normalize(query.value.trim()).replace(/\s+/g, ' ');
+  const terms = search.split(' ').filter(Boolean);
+  const exactCompany = jobs.some(job => normalize(job.company) === search);
   return jobs.filter(job => {
     const searchable = normalize([job.title, job.company, ...job.stack].join(' '));
     return (!kind || job.kind === kind) && (!mode.value || job.mode === mode.value)
       && (!filterStatus.value || statuses[job.id] === filterStatus.value)
-      && terms.every(term => searchable.includes(term));
+      && (exactCompany ? normalize(job.company) === search : terms.every(term => searchable.includes(term)));
   });
 }
 
