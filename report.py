@@ -169,7 +169,7 @@ def render_page(jobs, mode, summary=None):
     intro = "Вакансии и проекты на вымышленных примерах." if demo else "Вакансии и проекты из вашей подборки."
     if summary.get("date"):
         intro += " Обновлено " + str(summary["date"]) + "."
-    actions = ('<a class="repo-link" href="https://github.com/IvanBely/job-hunter-app" target="_blank" rel="noopener">GitHub</a>'
+    actions = ('<a class="repo-link" href="https://github.com/IvanBely/job-hunter" target="_blank" rel="noopener">GitHub</a>'
                '<button class="reset" id="reset" type="button" aria-label="Сбросить демо">'
                '<span class="symbol" aria-hidden="true">↻</span>Сбросить</button>') if demo else ""
     tools = source_details(summary)
