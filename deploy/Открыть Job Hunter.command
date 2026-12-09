@@ -15,7 +15,7 @@ if ! is_ready; then
         if [[ ! -f "$plist" ]]; then
             script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
             printf 'Для первого запуска нужен Python 3.10+. Выполните в Терминале:\n  bash %q\n' "$script_dir/install-mac.sh" >&2
-            printf '%s\n' 'Потом откройте Job Hunter ещё раз. Команды для первого сбора есть в README.' >&2
+            printf '%s\n' 'Потом откройте Job Hunter ещё раз. Команды для первого сбора есть в INSTALL.md.' >&2
             exit 1
         fi
         /bin/launchctl bootstrap "$domain" "$plist"
