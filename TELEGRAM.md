@@ -12,4 +12,4 @@ python3 public_telegram.py --days 30
 python3 pipeline.py --days 7 --output state
 ```
 
-Для отдельной авторизованной интеграции остаётся `telegram_jobs.py`. В защищённой среде ему можно передать `TG_API_ID`, `TG_API_HASH`, `TG_STRING_SESSION`, затем запустить `check` или `collect`. Сначала подтвердите доступ к конкретной сессии. Не передавайте сессию в Git или чат.
+Для отдельной авторизованной интеграции есть `telegram_session.py` (нужен `pip install telethon`): он проверяет список каналов, собирает их в папку Telegram и читает подписанные каналы. В защищённой среде ему можно передать `TG_API_ID`, `TG_API_HASH`, `TG_STRING_SESSION`, затем запустить `check` или `collect`. Сначала подтвердите доступ к конкретной сессии. Не передавайте сессию в Git или чат.

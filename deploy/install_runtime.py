@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_FILES = (
     "backup.py", "dedup.py", "desk.py", "hh_auth.py", "hh_import.py",
     "hunter.py", "job_sources.py", "local_update.py", "matching.py", "pipeline.py",
-    "public_telegram.py", "report.py", "telegram_jobs.py",
+    "public_telegram.py", "report.py", "telegram_jobs.py", "telegram_session.py",
     "opportunities.json", "profile.example.json", "sources.csv", "telegram_channels.json",
     "demo/index.template.html", "demo/style.css", "demo/app.js",
     "demo/local-tools.html", "demo/local.js",

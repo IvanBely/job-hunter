@@ -1,6 +1,6 @@
 """Offline collection boundaries, repost identification and preservation of application history."""
 
-from contextlib import closing, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 import json
@@ -93,9 +93,12 @@ class CollectionTest(unittest.TestCase):
             def collect():
                 yield item
                 raise exception("fixture")
-            rows, status = pipeline.as_jsonable("Тест", collect)
+            with redirect_stderr(StringIO()) as log:
+                rows, status = pipeline.as_jsonable("Тест", collect)
             self.assertEqual(rows, [item])
-            self.assertEqual((status["status"], status["detail"]), ("partial", exception.__name__))
+            self.assertEqual((status["status"], status["detail"]),
+                             ("partial", f"ошибка в коде источника ({exception.__name__})"))
+            self.assertIn("Traceback", log.getvalue())
 
     def test_malformed_listing_isolated_before_matching(self):
         valid = opportunity("Тест", "ok")
@@ -108,7 +111,7 @@ class CollectionTest(unittest.TestCase):
             if channel == "broken":
                 raise AttributeError("fixture")
             return [], "период проверен"
-        with tempfile.TemporaryDirectory() as directory, patch.object(telegram_jobs, "DB", Path(directory) / "test.sqlite3"), \
+        with tempfile.TemporaryDirectory() as directory, patch.object(hunter, "DB", Path(directory) / "test.sqlite3"), \
                 patch.object(public_telegram, "collect", collect), \
                 patch.object(pipeline, "config", return_value={"channels": ["valid", "broken"]}):
             stats, status = pipeline.collect_telegram(2)
@@ -122,7 +125,7 @@ class CollectionTest(unittest.TestCase):
             path = output / "hunter.sqlite3"
             profile = output / "profile.json"
             profile.write_text(json.dumps(PROFILE), encoding="utf-8")
-            with patch.object(hunter, "DB", path), patch.object(telegram_jobs, "DB", path), \
+            with patch.object(hunter, "DB", path), \
                     patch.object(pipeline, "profile_path", return_value=profile), \
                     patch.object(pipeline, "habr_jobs", side_effect=TypeError("fixture")), \
                     patch.object(pipeline, "load_credentials", return_value=None), \

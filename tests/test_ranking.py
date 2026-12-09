@@ -22,8 +22,8 @@ class RankingTest(unittest.TestCase):
         record, points = self.rank("Senior Java", skills=self.profile["skills"], type="part_time",
                                    work_format="remote", currency="RUB", pay_unit="month", pay_max=200_000)
         self.assertEqual(record["matches"], self.profile["skills"])
-        self.assertEqual(points, [44, 24, 12, 8, 8, 7, -4])
-        self.assertEqual((record["score"], record["priority"]), (99, "A"))
+        self.assertEqual(points, [44, 24, 12, 8, 8, 7, -3])
+        self.assertEqual((record["score"], record["priority"]), (100, "A"))
 
     def test_stale_underbudget_project_and_office(self):
         record, points = self.rank(type="one_off", work_format="office", currency="RUB",

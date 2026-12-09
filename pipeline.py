@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import sqlite3
 import sys
+import traceback
 from zoneinfo import ZoneInfo
 
 import hunter
@@ -31,12 +32,17 @@ def atomic_json(path, data):
 
 
 # Restrict exception handling to the network/parsing boundary; database failures stay fatal.
-SOURCE_ERRORS = (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError)
+# A defect in one adapter must not stop the other sources, but it has to stay visible in the log.
+ADAPTER_DEFECTS = (TypeError, AttributeError)
+SOURCE_ERRORS = (OSError, HTTPException, ValueError, LookupError, *ADAPTER_DEFECTS)
 
 
 def source_detail(error):
     if isinstance(error, HeadHunterError):
         return str(error)
+    if isinstance(error, ADAPTER_DEFECTS):
+        traceback.print_exception(error, file=sys.stderr)
+        return f"ошибка в коде источника ({type(error).__name__})"
     return f"HTTP {error.code}" if hasattr(error, "code") else type(error).__name__
 
 
@@ -66,7 +72,7 @@ def as_jsonable(source, collector):
             try:
                 validate_listing(item)
             except (TypeError, ValueError) as error:
-                error_detail = source_detail(error)
+                error_detail = f"пропущена некорректная запись ({error})"
                 continue
             rows.append(item)
     except SOURCE_ERRORS as error:

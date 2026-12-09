@@ -263,11 +263,11 @@ def draft_and_score(item, profile, checked):
         except ValueError:
             pass
     raw_score = sum(part["points"] for part in score_breakdown)
-    score = min(99, max(0, raw_score))
+    score = min(100, max(0, raw_score))
     if score != raw_score:
-        add("Ограничение шкалы 0–99", score - raw_score)
+        add("Ограничение шкалы 0–100", score - raw_score)
     missing = []
-    if kind in {"unknown", "employment_or_contract"}:
+    if kind == "unknown":
         missing.append("тип занятости")
     if not item.get("pay_min") and not item.get("pay_max"):
         missing.append("бюджет" if kind == "one_off" else "зарплатную вилку")

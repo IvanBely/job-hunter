@@ -9,6 +9,8 @@ from html.parser import HTMLParser
 from http.client import HTTPException
 import json
 import re
+import sys
+import traceback
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -117,6 +119,8 @@ def refresh(channels, days):
             try:
                 posts, detail = job.result()
             except (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
+                if isinstance(error, (TypeError, AttributeError)):
+                    traceback.print_exception(error, file=sys.stderr)  # a parser defect, not a network failure
                 counts[channel] = {"posts": 0, "detail": type(error).__name__}
                 continue
             save_posts(database, posts)
