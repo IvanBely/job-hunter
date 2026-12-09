@@ -171,3 +171,61 @@
     @media (min-width: 671px) {
       .cards { max-height: max(360px, calc(100vh - 320px)); overflow-y: auto; padding: 3px; align-content: start; }
     }
+
+    /* Ретро-тема «ранний компьютер»: моноширинный шрифт только в заголовках, цифрах и подписях,
+       длинный текст набран обычным шрифтом, чтобы его было легко читать. */
+    :root {
+      --ink: #1d1d1b; --secondary: #4f4d47; --rule: #1d1d1b; --soft: #ece7db; --focus: #1d1d1b;
+      --paper: #f8f5ed; --line: 1.5px solid #1d1d1b;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    body { background: #dcd7ca radial-gradient(#0000001a 1px, transparent 1px) 0 0 / 6px 6px; }
+    .window { background: var(--paper); border: var(--line); border-radius: 6px; box-shadow: 5px 5px 0 #1d1d1b; }
+    .top { background: repeating-linear-gradient(180deg, var(--paper) 0 5px, #1d1d1b33 5px 6px), var(--paper); border-bottom: var(--line); }
+    .brand, .demo-badge, .top-actions > * { background: var(--paper); }
+    .brand { padding-inline: 8px; font: 700 1rem var(--mono); letter-spacing: -.02em; }
+    .mark { background: #1d1d1b; border-radius: 3px; box-shadow: none; }
+    .demo-badge { background: #1d1d1b; color: var(--paper); border-radius: 2px; font-family: var(--mono); }
+    .repo-link { padding-inline: 8px; }
+    .reset { border: var(--line); border-radius: 6px; color: var(--ink); box-shadow: 2px 2px 0 #1d1d1b; }
+    .reset:hover { background: var(--soft); }
+    .list, .reading-pane { background: var(--paper); }
+    .list { border-right: var(--line); }
+    h1, .d-title, .job-title, .section h3, .status-legend, .score, .rank-toggle b, .breakdown dd,
+    .tags li, .tab, .status-pills span, .facts dt, .list-head, .draft summary { font-family: var(--mono); }
+    h1 { font-size: 1.75rem; letter-spacing: -.04em; }
+    .d-title { font-size: clamp(1.7rem, 2.7vw, 2.4rem); letter-spacing: -.045em; line-height: 1.15; }
+    .job-title { font-size: .92rem; letter-spacing: -.02em; }
+    .intro p { font-size: .86rem; line-height: 1.5; color: var(--secondary); }
+    .section p, .tasks, .draft-text { color: #2b2a27; font-size: 1rem; line-height: 1.65; }
+    .cover { height: 18px; background: repeating-linear-gradient(90deg, #1d1d1b 0 2px, transparent 2px 7px); border-bottom: var(--line); }
+    .cover::before, .cover::after, .fold { display: none; }
+    .d-top .monogram { background: #1d1d1b; border: 0; border-radius: 4px; margin-top: 18px; box-shadow: none; font-family: var(--mono); }
+    .monogram { background: var(--paper); color: var(--ink); border: var(--line); border-radius: 4px; box-shadow: none; font-family: var(--mono); }
+    .job { border-radius: 4px; }
+    .job:hover { background: var(--soft); }
+    .job[aria-current=true] { background: #1d1d1b; border-color: #1d1d1b; box-shadow: none; }
+    .job[aria-current=true] :is(.company, .job-title, .job-meta, .score, .state) { color: var(--paper); }
+    .job[aria-current=true] .monogram { background: #1d1d1b; color: var(--paper); border-color: var(--paper); }
+    .score { color: var(--ink); font-weight: 700; }
+    .rating-meter { background: #d6d0c1; border-radius: 0; }
+    .rating-meter i { background: #1d1d1b; border-radius: 0; }
+    .tabs, .status-pills { background: var(--paper); border: var(--line); border-radius: 6px; }
+    .tab[aria-pressed=true], .status-pills input:checked + span { background: #1d1d1b; color: var(--paper); box-shadow: none; }
+    .tab:hover:not([aria-pressed=true]) { background: var(--soft); }
+    .tags li { background: var(--paper); border: 1px solid #1d1d1b; border-radius: 3px; color: var(--ink); }
+    .tags li.match { background: #1d1d1b; color: var(--paper); }
+    .search input, .pick select { background: #fff; border: var(--line); border-radius: 4px; }
+    .draft, .breakdown { background: var(--paper); border: var(--line); border-radius: 6px; }
+    .breakdown div + div { border-color: #d6d0c1; }
+    .facts { border-block: var(--line); }
+    .facts div { border-color: #1d1d1b; }
+    .author { margin-top: 8px; font: .78rem/1.5 var(--mono); color: var(--secondary); }
+    .author a { color: var(--ink); }
+    @media (max-width: 670px) {
+      body { background: var(--paper); }
+      .window { border: 0; border-radius: 0; box-shadow: none; }
+      .brand { font-size: .9rem; padding-inline: 4px; }
+      .top-actions > * { padding-inline: 4px; }
+    }
+    .brand { white-space: nowrap; }

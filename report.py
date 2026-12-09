@@ -14,6 +14,9 @@ ASSETS = Path(__file__).resolve().parent / "demo"
 FORMATS = {"remote": "Удалённо", "hybrid": "Гибрид", "office": "Офис"}
 KINDS = {"employment": "Трудоустройство", "part_time": "Частичная занятость",
          "contract_candidate": "Контракт", "one_off": "Разовый проект"}
+AUTHOR = ('<p class="author">Автор — Иван Беляков · '
+          '<a href="https://github.com/IvanBely" target="_blank" rel="noopener">GitHub</a> · '
+          '<a href="https://t.me/Ivan_punchman" target="_blank" rel="noopener">Telegram</a></p>')
 STATUSES = {
     "new": "Новое", "review": "На рассмотрении", "applied": "Отклик отправлен",
     "interview": "Собеседование", "offer": "Оффер", "rejected": "Отказ", "archived": "Архив",
@@ -166,7 +169,9 @@ def render_page(jobs, mode, summary=None):
     demo = mode == "demo"
     live = mode == "live"
     badge = {"live": "Локально", "snapshot": "Снимок", "demo": "Демо"}[mode]
-    intro = "Вакансии и проекты на вымышленных примерах." if demo else "Вакансии и проекты из вашей подборки."
+    intro = ("Собирает Java-вакансии и проектные заказы из Telegram-каналов и сайтов в одну ленту: "
+             "склеивает дубли, ранжирует по стеку и объясняет каждый балл. Здесь шесть вымышленных примеров."
+             if demo else "Вакансии и проекты из вашей подборки.")
     if summary.get("date"):
         intro += " Обновлено " + str(summary["date"]) + "."
     actions = ('<a class="repo-link" href="https://github.com/IvanBely/job-hunter" target="_blank" rel="noopener">GitHub</a>'
@@ -186,7 +191,7 @@ def render_page(jobs, mode, summary=None):
         "<!-- DASHBOARD_STYLE -->": f'<style>\n{(ASSETS / "style.css").read_text(encoding="utf-8").rstrip()}\n</style>',
         "<!-- MODE_BADGE -->": f'<span class="demo-badge">{badge}</span>',
         "<!-- TOP_ACTIONS -->": actions,
-        "<!-- INTRO -->": f"<p>{escape(intro)}</p>",
+        "<!-- INTRO -->": f"<p>{escape(intro)}</p>" + (AUTHOR if demo else ""),
         "<!-- PRIORITY_FILTER -->": priority_filter if mode == "snapshot" else "",
         "<!-- LOCAL_TOOLS -->": f'<div class="tools-bar">{tools}</div>' if tools else "",
         "<!-- DASHBOARD_DATA -->": json_block("fixtures", jobs) + "\n" + json_block("dashboard-config", scripts),

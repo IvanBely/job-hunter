@@ -160,7 +160,9 @@ function buildRating(job) {
   if (job.scoreReconstructed) {
     rating.append(element('p', 'match-summary', 'Расчёт по текущему профилю на дату проверки объявления. Балл и совпадения по стеку совпали с сохранёнными.'));
   }
-  rating.append(factors, element('p', 'match-summary', matches));
+  rating.append(factors);
+  // When the card lists a stack, matching skills are highlighted there instead of repeated here.
+  if (!job.stack.length) rating.append(element('p', 'match-summary', matches));
   return rating;
 }
 
@@ -194,8 +196,18 @@ function renderDetail(job) {
   if (job.stack.length) {
     const stack = makeSection('Стек');
     const tags = element('ul', 'tags');
-    for (const tech of job.stack) tags.append(element('li', '', tech));
-    stack.append(tags); body.append(stack);
+    const matched = job.matches.map((skill) => skill.toLowerCase());
+    for (const tech of job.stack) {
+      const tag = element('li', '', tech);
+      if (matched.some((skill) => tech.toLowerCase().startsWith(skill))) {
+        tag.classList.add('match');
+        tag.title = 'Совпадает с профилем';
+      }
+      tags.append(tag);
+    }
+    stack.append(tags);
+    if (tags.querySelector('.match')) stack.append(element('p', 'match-summary', 'Выделенное совпадает с профилем.'));
+    body.append(stack);
   }
   if (job.tasks.length) {
     const responsibilities = makeSection('Задачи');
