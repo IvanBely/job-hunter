@@ -128,6 +128,7 @@ class CollectionTest(unittest.TestCase):
             with patch.object(hunter, "DB", path), \
                     patch.object(pipeline, "profile_path", return_value=profile), \
                     patch.object(pipeline, "habr_jobs", side_effect=TypeError("fixture")), \
+                    patch.object(pipeline, "fl_jobs", return_value=[]), \
                     patch.object(pipeline, "load_credentials", return_value=None), \
                     patch.object(pipeline, "refresh", return_value={"demo": {"detail": "период проверен", "posts": 0}}) as refresh:
                 with closing(telegram_jobs.store()) as database:

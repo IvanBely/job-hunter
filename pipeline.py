@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import hunter
 from dedup import RepostIndex, collapse_existing, merge
 from hh_auth import HeadHunterError, MISSING, load_credentials
-from job_sources import habr_jobs, hh_jobs
+from job_sources import fl_jobs, habr_jobs, hh_jobs
 from matching import draft_and_score, profile_path as resolve_profile_path, relevance, salary_evidence, telegram_job
 from public_telegram import refresh
 from report import write_report
@@ -167,21 +167,23 @@ def run(days, output):
     checked = datetime.now(MSK).date().isoformat()
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     profile = json.loads(profile_path().read_text(encoding="utf-8"))
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         habr = pool.submit(as_jsonable, "Хабр Карьера", lambda: habr_jobs(checked))
+        fl = pool.submit(as_jsonable, "FL.ru", lambda: fl_jobs(checked))
         telegram = pool.submit(collect_telegram, days)
         hh = pool.submit(collect_hh, checked)
         habr_rows, habr_status = habr.result()
+        fl_rows, fl_status = fl.result()
         telegram_stats, telegram_status = telegram.result()
         hh_rows, hh_status = hh.result()
     connect_status = {"source": "Connect", "status": "disabled", "seen": 0, "detail": "Ручной поиск на connect.tg"}
-    sources = [telegram_status, habr_status, connect_status, hh_status]
+    sources = [telegram_status, habr_status, fl_status, connect_status, hh_status]
     with closing(hunter.db()) as connection, connection:
         hunter.init(connection)
         telegram_rows, cached_status = as_jsonable("Telegram", lambda: read_telegram(connection, cutoff, checked))
         if cached_status["status"] != "ok":
             telegram_status.update(status=cached_status["status"], detail=cached_status["detail"])
-        direct_rows = habr_rows + hh_rows
+        direct_rows = habr_rows + fl_rows + hh_rows
         # Stage Telegram posts first so an active listing from the original site wins on merge.
         stats = save_results(connection, telegram_rows + direct_rows, profile, checked)
         summary = {"date": checked, "time": datetime.now(MSK).isoformat(timespec="seconds"),

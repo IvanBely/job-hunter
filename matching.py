@@ -11,15 +11,17 @@ JVM = re.compile(r"\b(?:java|kotlin|jvm|spring boot|spring framework)\b", re.I)
 ROLE = re.compile(r"backend|б[эе]кенд|разработ|developer|инженер|engineer|архитектор|architect|tech lead", re.I)
 OTHER_ROLE = re.compile(
     r"\b(?:aqa|qaa|qa|sdet|android|ios|flutter|react native|java[ -]?card|frontend|tester|recruiter|intern|junior)\b"
-    r"|тестиров|стаж[её]р|джуниор|мобильн|фронтенд", re.I
+    r"|тестиров|стаж[её]р|джуниор|мобильн|фронтенд|андроид", re.I
 )
 GIG_TASK = re.compile(
     r"\b(?:java|kotlin|spring boot|postgres(?:ql)?|docker|kubernetes|kafka|clickhouse|"
-    r"n8n|api|devops|webhook|python)\b|(?:автоматизац|интеграци|телеграм[- ]бот)",
+    r"n8n|api|devops|webhook|python|sql|mysql|backend|vps|telegram)\b"
+    r"|(?:автоматизац|интеграци|телеграм|чат-бот|\bбот\b|б[эе]кенд|сервер|парс(?:инг|ер))",
     re.I,
 )
 OFF_STACK = re.compile(
-    r"\b(?:node[. -]?js|nestjs|php|laravel|wordpress|shopify|bitrix|golang|flutter|react native|unreal|unity)\b|битрикс",
+    r"\b(?:node[. -]?js|nestjs|php|laravel|wordpress|shopify|bitrix|golang|flutter|react native|unreal|unity"
+    r"|android|insales|tilda|anylogic)\b|битрикс|вордпресс|андроид|(?<![\w])1[сc](?![\w])",
     re.I,
 )
 WEBSITE_DELIVERABLE = re.compile(
@@ -28,7 +30,13 @@ WEBSITE_DELIVERABLE = re.compile(
 )
 PROJECT_LANGUAGE = re.compile(r"\b(?:java|kotlin|jvm|spring|python)\b", re.I)
 TITLE_PURPOSE = re.compile(r"\s+(?:для|for)\s+", re.I)
-EXCLUDED_TASK = re.compile(r"ферм\w* (?:плат|аккаунт)|прогрев аккаунтов|холодн\w* лид", re.I)
+EXCLUDED_TASK = re.compile(
+    r"ферм\w* (?:плат|аккаунт)|прогрев аккаунтов|холодн\w* лид|аренд\w* аккаунт|накрутк|хакер"
+    r"|легенд\w* для трудоустройств|в игре|\bчит\w*|вариант \d|\d+ задани|лабораторн|курсов\w* работ|диплом",
+    re.I,
+)
+# Order boards whose listings are one-off tasks rather than job ads.
+PROJECT_SOURCES = {"Connect", "FL.ru"}
 JOB_LANGUAGE = re.compile(
     r"ваканси|\bищ(?:ем|ет|ут)\b|требован|обязанност|\b(?:hiring|job|requirements|position)\b"
     r"|кандидат|опыт работы|отклик|задача|заказ|разработать|контракт",
@@ -199,7 +207,7 @@ def relevance(item):
     subject = TITLE_PURPOSE.split(title, maxsplit=1)[0]
     if OTHER_ROLE.search(subject):
         return False
-    if item.get("type") == "one_off" and item.get("source") == "Connect":
+    if item.get("type") == "one_off" and item.get("source") in PROJECT_SOURCES:
         if not GIG_TASK.search(evidence) or EXCLUDED_TASK.search(evidence):
             return False
         # A shop site or a Node.js order mentioning APIs/SQL is not enough on its
@@ -215,7 +223,7 @@ def relevance(item):
 def is_unmatched_auto_record(item):
     """Identify old collector results that current rules would skip at ingestion."""
     source = item.get("source") or ""
-    automatic = source.startswith("@") or source in {"Хабр Карьера", "Connect", "HeadHunter"}
+    automatic = source.startswith("@") or source in {"Хабр Карьера", "HeadHunter", *PROJECT_SOURCES}
     return bool(automatic and item.get("availability") in {"listed", "telegram_post_unverified"}
                 and item.get("origins") and isinstance(item.get("score"), int) and not relevance(item))
 

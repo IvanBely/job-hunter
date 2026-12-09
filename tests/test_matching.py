@@ -51,11 +51,17 @@ class RelevanceTest(unittest.TestCase):
             ("Интеграция каталога магазина", "Нужно связать склад и магазин по API.", True),
             ("Интеграция заказов для интернет-магазина", "Python и API на стороне поставщика.", True),
             ("Оптимизация отчёта PostgreSQL", "Ускорить запрос для каталога обувного магазина.", True),
+            ("Восстановить и запустить Telegram-бота на новом VPS", "Бот перестал отвечать.", True),
+            ("Парсер данных по сертификатам", "Собрать недостающие поля с сайтов.", True),
+            ("Доработка 1С ERP", "Интеграция по API с маркетплейсом.", False),
+            ("Лабораторная работа по ipv6", "Скрипт на Python.", False),
+            ("Плагин для аренды аккаунтов", "Бот на Python.", False),
         ]
         for title, body, expected in cases:
             with self.subTest(title=title):
-                self.assertEqual(relevance({"title": title, "source_excerpt": body,
-                                            "type": "one_off", "source": "Connect"}), expected)
+                for source in ("Connect", "FL.ru"):
+                    self.assertEqual(relevance({"title": title, "source_excerpt": body,
+                                                "type": "one_off", "source": source}), expected)
 
     def test_previous_automatic_results_and_manual_imports(self):
         legacy = {"title": "AQA Java Engineer", "score": 76, "source": "HeadHunter",

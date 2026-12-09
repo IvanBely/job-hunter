@@ -1,4 +1,4 @@
-"""Source adapters for Habr Career RSS and the authenticated HeadHunter API."""
+"""Source adapters for Habr Career and FL.ru RSS and the authenticated HeadHunter API."""
 
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -12,21 +12,35 @@ from hh_auth import HeadHunterError, request_json
 
 
 HABR_FEED = "https://career.habr.com/vacancies/rss"
+# Category 5 is "Программирование"; the feed is FL.ru's own subscription channel.
+FL_FEED = "https://www.fl.ru/rss/all.xml?category=5"
 MAX_FEED_BYTES = 4_000_000
 
 
-def habr_feed(request):
+def rss_channel(request, name):
     with urlopen(request, timeout=16) as response:
         document = response.read(MAX_FEED_BYTES + 1)
     if len(document) > MAX_FEED_BYTES:
-        raise ValueError("RSS Хабр Карьеры слишком большой")
+        raise ValueError(f"RSS «{name}» слишком большой")
     try:
         channel = ElementTree.fromstring(document).find("channel")
     except ElementTree.ParseError as error:
-        raise ValueError("Некорректный XML в RSS Хабр Карьеры") from error
+        raise ValueError(f"Некорректный XML в RSS «{name}»") from error
     if channel is None:
-        raise ValueError("Хабр Карьера не вернула RSS")
+        raise ValueError(f"Источник «{name}» не вернул RSS")
     return channel
+
+
+def rss_date(entry):
+    try:
+        return parsedate_to_datetime(entry.findtext("pubDate") or "").isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def plain_text(markup):
+    html = re.sub(r"<(?:br\s*/?|/p|/li|/div)>", "\n", markup or "", flags=re.I)
+    return unescape(re.sub(r"<[^>]*>", "", html)).strip()
 
 
 def habr_opportunity(entry, checked):
@@ -41,8 +55,7 @@ def habr_opportunity(entry, checked):
     title = header[1] if header else headline
     suffix = (header[2] or "") if header else ""
     location = re.split(r"(?:^|,\s*)(?:от\s+|до\s+)?\d", suffix, maxsplit=1, flags=re.I)[0].strip()
-    html = re.sub(r"<(?:br\s*/?|/p|/li|/div)>", "\n", entry.findtext("description") or "", flags=re.I)
-    excerpt = unescape(re.sub(r"<[^>]*>", "", html)).strip()
+    excerpt = plain_text(entry.findtext("description"))
     tags = re.findall(r"#([\w+.]+)", excerpt)
     skill_aliases = {"JavaSpringFramework": "Java Spring Framework", "SpringBoot": "Spring Boot",
                      "ApacheKafka": "Apache Kafka"}
@@ -55,10 +68,7 @@ def habr_opportunity(entry, checked):
         elif tag:
             skills.append(skill_aliases.get(tag, tag))
 
-    try:
-        published = parsedate_to_datetime(entry.findtext("pubDate") or "").isoformat()
-    except (TypeError, ValueError, OverflowError):
-        published = None
+    published = rss_date(entry)
     if re.search(r"неполный рабочий день|частичная занятость", excerpt, re.I):
         kind = "part_time"
     elif re.search(r"полный рабочий день|полная занятость", excerpt, re.I):
@@ -88,11 +98,39 @@ def habr_jobs(checked):
             HABR_FEED + "?" + urlencode({"q": query, "type": "all"}),
             headers={"Accept": "application/rss+xml, application/xml", "User-Agent": "JobHunter/1.0"},
         )
-        for entry in habr_feed(request).findall("item"):
+        for entry in rss_channel(request, "Хабр Карьера").findall("item"):
             item = habr_opportunity(entry, checked)
             if item and item["url"] not in seen:
                 seen.add(item["url"])
                 yield item
+
+
+def fl_opportunity(entry, checked):
+    link = urlsplit((entry.findtext("link") or "").strip())
+    match = re.fullmatch(r"/projects/(\d+)/[\w.-]*", link.path)
+    headline = unescape(entry.findtext("title") or "").strip()
+    if link.scheme != "https" or link.netloc != "www.fl.ru" or not match or not headline:
+        return None
+    # The feed appends the budget and the audience to the order name.
+    budget = re.search(r"\s*\(Бюджет:\s*([^)]*)\)", headline)
+    title = re.sub(r"\s*\((?:Бюджет:[^)]*|для всех)\)", "", headline).strip()
+    section = (entry.findtext("category") or "").strip()
+    excerpt = plain_text(entry.findtext("description"))
+    return {
+        "url": f"https://www.fl.ru/projects/{match[1]}/", "title": title[:170] or headline[:170],
+        "company": None, "source": "FL.ru", "checked": checked, "published": rss_date(entry),
+        "type": "one_off", "work_format": "remote", "availability": "listed",
+        "source_excerpt": "\n".join(part for part in (f"Раздел: {section}" if section else "", excerpt) if part)[:6000],
+        "pay_excerpt": f"Бюджет: {budget[1]}" if budget else "",
+    }
+
+
+def fl_jobs(checked):
+    request = Request(FL_FEED, headers={"Accept": "application/rss+xml, application/xml",
+                                         "User-Agent": "JobHunter/1.0"})
+    for entry in rss_channel(request, "FL.ru").findall("item"):
+        if item := fl_opportunity(entry, checked):
+            yield item
 
 
 def integer_salary(value):

@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from xml.etree import ElementTree
 
-from job_sources import habr_jobs, habr_opportunity, hh_opportunity
+from job_sources import fl_jobs, habr_jobs, habr_opportunity, hh_opportunity
 from matching import relevance, salary_evidence
 
 
@@ -58,6 +58,44 @@ class HabrFeedTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     list(habr_jobs("2026-12-07"))
                 self.assertEqual(fetch.call_count, 1)
+
+
+class FlFeedTests(unittest.TestCase):
+    FEED = """<rss version="2.0"><channel>
+      <item><title>Восстановить Telegram-бота на VPS (Бюджет: 15 000  &amp;#8381;)</title>
+        <link>https://www.fl.ru/projects/5531369/vosstanovit-bota.html</link>
+        <description>Бот на Python и PostgreSQL перестал отвечать после переезда.</description>
+        <category>Программирование / Разработка Чат-ботов</category>
+        <pubDate>Thu, 03 Dec 2026 13:46:00 GMT</pubDate></item>
+      <item><title>Перенос с Мой Склад на 1C (для всех)</title>
+        <link>https://www.fl.ru/projects/5531797/perenos.html</link>
+        <description>Нужно перенести остатки и интегрировать по API.</description>
+        <category>Программирование / 1С-программирование</category></item>
+      <item><title>Имитационная модель в AnyLogic — вариант 6 (Бюджет: 4 800  &amp;#8381;)</title>
+        <link>https://www.fl.ru/projects/5531782/model.html</link>
+        <description>Python-скрипт для отчёта.</description></item>
+      <item><title>Чужая ссылка</title><link>https://example.org/projects/1/x.html</link></item>
+    </channel></rss>""".encode()
+
+    def test_reads_orders_with_budget_and_keeps_only_stack_tasks(self):
+        with patch("job_sources.urlopen", return_value=BytesIO(self.FEED)) as fetch:
+            orders = list(fl_jobs("2026-12-09"))
+        self.assertEqual(fetch.call_args.args[0].get_header("User-agent"), "JobHunter/1.0")
+        self.assertEqual(len(orders), 3)
+        bot = orders[0]
+        self.assertEqual((bot["url"], bot["title"]), ("https://www.fl.ru/projects/5531369/", "Восстановить Telegram-бота на VPS"))
+        self.assertEqual((bot["source"], bot["type"], bot["work_format"]), ("FL.ru", "one_off", "remote"))
+        self.assertEqual(bot["published"], "2026-12-03T13:46:00+00:00")
+        self.assertTrue(bot["source_excerpt"].startswith("Раздел: Программирование / Разработка Чат-ботов\n"))
+        salary = salary_evidence(bot["pay_excerpt"], one_off=True)
+        self.assertEqual((salary["pay_min"] or salary["pay_max"], salary["pay_unit"]), (15000, "project"))
+        self.assertEqual(orders[1]["title"], "Перенос с Мой Склад на 1C")
+        self.assertEqual([relevance(order) for order in orders], [True, False, False])
+
+    def test_unavailable_feed_raises_for_the_source_status(self):
+        with patch("job_sources.urlopen", return_value=BytesIO(b"<html></html>")):
+            with self.assertRaises(ValueError):
+                list(fl_jobs("2026-12-09"))
 
 
 class HeadHunterApiTests(unittest.TestCase):
