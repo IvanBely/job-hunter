@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Select the palette before the first paint, even in a standalone report.
+    const themeKey = 'job-hunter.theme.v1';
+    const themes = ['light', 'dark', 'retro'];
+    const requestedTheme = new URLSearchParams(location.search).get('theme');
+    let savedTheme;
+    try { savedTheme = localStorage.getItem(themeKey); } catch { /* Storage is optional. */ }
+    document.documentElement.dataset.theme = [requestedTheme, savedTheme].find(t => themes.includes(t)) || 'light';
+  </script>
+  <meta name="description" content="Вакансии и проекты по вашему профилю. Подбор по навыкам, управление откликами и разбор рейтинга в интерактивном демо Job Hunter.">
+<title>Job Hunter · Маркетинг</title>
+<style>
+    :root {
+      color-scheme: light;
+      --ink: #16283a;
+      --canvas: #edf2f7; --paper: #fff; --sidebar: #f5f8fb; --raised: #fff;
+      --copy: #3a4b60; --accent: #006963; --tint: #d9f3ed; --track: #e6edf2;
+      --sky: #9dcce2; --horizon: #ffe8c8; --sun: #fff9d4; --far: #9cb8c0;
+      --ridge: #638e9c; --shore: #32677a; --near: #123e51;
+      --reflection: #fce4c7; --lake: #75bfc9;
+      --secondary: #526579;
+      --rule: #d7e1e9;
+      --soft: #eef3f7;
+      --focus: #007269;
+      --sans: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Arial, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --ink: #edf3fa; --secondary: #afbed2; --rule: #354556; --soft: #263545; --focus: #6de0d4;
+      --canvas: #0c131d; --paper: #14202d; --sidebar: #111b27; --raised: #223141;
+      --copy: #d0daea; --accent: #77dfcb; --tint: #15413f; --track: #27394b;
+      --sky: #101432; --horizon: #967fbb; --sun: #fff5d8; --far: #62699b;
+      --ridge: #424a78; --shore: #263960; --near: #10233d;
+      --reflection: #939dd4; --lake: #1e506f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--canvas); font: 1rem/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+    button, select, input { color: inherit; font: inherit; }
+    button, select, summary { cursor: pointer; }
+    button { -webkit-tap-highlight-color: transparent; }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .visually-hidden, .status-pills input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0; }
+    .skip { position: absolute; top: -5rem; left: 1rem; z-index: 4; padding: .6rem 1rem; background: var(--raised); color: var(--ink); }
+    .skip:focus { top: .5rem; }
+    .workspace { max-width: 1330px; margin: 0 auto; padding: clamp(16px, 3vw, 42px) clamp(18px, 3vw, 44px) 42px; }
+    .window { overflow: clip; border: 1px solid var(--rule); background: var(--paper); border-radius: 22px; box-shadow: 0 2px 6px #252a3509, 0 18px 58px -22px #28293d33; }
+    .top { min-height: 62px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+    .brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 680; font-size: 1.08rem; letter-spacing: -.035em; }
+    .mark { position: relative; display: block; width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(145deg,#149884,#085561); box-shadow: inset 0 1px 1px #ffffff70, 0 1px 2px #10112626; }
+    .mark::before, .mark::after { position: absolute; content: ''; width: 5px; height: 13px; background: white; transform: skewY(-22deg); border-radius: 1px; }
+    .mark::before { left: 8px; top: 11px; } .mark::after { left: 16px; top: 7px; }
+    .demo-badge { font-size: .73rem; font-weight: 570; color: var(--accent); border-radius: 6px; background: var(--tint); padding: 2px 7px; }
+    .top-actions { display: flex; gap: 14px; align-items: center; }
+    .repo-link, .reset { font-size: .84rem; color: var(--secondary); text-decoration: none; }
+    .repo-link { padding: 8px 0; }
+    .repo-link:hover { color: var(--ink); text-decoration: underline; }
+    .reset { min-height: 33px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid var(--rule); background: var(--soft); border-radius: 8px; }
+    .reset:hover { background: var(--track); } .reset .symbol { font-size: 1rem; }
+    .board { display: grid; grid-template-columns: clamp(300px, 30vw, 375px) minmax(0, 1fr); align-items: stretch; }
+    .list { container: sidebar / inline-size; min-width: 0; padding: 25px 16px 23px; border-right: 1px solid var(--rule); background: var(--sidebar); }
+    .intro, .toolbar, .list-head { margin-inline: 5px; }
+    h1 { font-size: clamp(1.7rem,2.4vw,2.25rem); letter-spacing: -.056em; line-height: 1.14; font-weight: 670; }
+    .intro p { color: var(--secondary); font-size: .82rem; margin-top: 6px; }
+    .toolbar { display: grid; gap: 10px; margin-block: 18px 20px; }
+    .search, .pick { min-width: 0; position: relative; }
+    .search input, .pick select { width: 100%; display: block; border: 1px solid var(--rule); border-radius: 9px; background-color: var(--raised); }
+    .search input { height: 39px; padding: 0 11px 0 34px; font-size: .91rem; }
+    .search input::placeholder { color: var(--secondary); }
+    .search-icon { position: absolute; left: 13px; top: 12px; width: 12px; height: 12px; border: 1.5px solid var(--secondary); border-radius: 50%; pointer-events: none; }
+    .search-icon::after { position: absolute; left: 8px; top: 9px; width: 6px; height: 1.5px; content: ''; background: var(--secondary); transform: rotate(45deg); }
+    .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--track); }
+    .tab { flex: 1; min-height: 32px; border: 0; padding: 3px 4px; background: transparent; color: var(--secondary); border-radius: 7px; font-size: .84rem; font-weight: 530; }
+    .tab[aria-pressed=true] { background: var(--raised); color: var(--ink); font-weight: 630; box-shadow: 0 1px 4px #18192525; }
+    .tab:hover:not([aria-pressed=true]) { background: var(--soft); }
+    .tab span { margin-left: 4px; font-size: .74rem; font-variant-numeric: tabular-nums; }
+    .filters { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 7px; }
+    .pick select { appearance: none; height: 32px; padding: 0 24px 0 9px; font-size: .8rem; color: var(--copy); text-overflow: ellipsis; }
+    .pick::after { content: ''; position: absolute; right: 12px; top: 11px; height: 6px; width: 6px; border: solid var(--secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+    .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 9px; color: var(--secondary); }
+    .list-head h2, .sort { font-size: .76rem; font-weight: 520; }
+    .cards { display: grid; gap: 4px; }
+    .job { position: relative; display: grid; gap: 3px; grid-template-columns: 35px minmax(0,1fr) auto; align-items: center; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 12px; padding: 10px 9px; }
+    .job:hover { background: var(--track); }
+    .job[aria-current=true] { background: var(--raised); border-color: var(--rule); box-shadow: inset 3px 0 var(--accent), 0 2px 6px #292a3c0c; }
+    .monogram { display: grid; place-items: center; font-size: .72rem; font-weight: 660; letter-spacing: -.03em; flex: none; width: 31px; height: 31px; border-radius: 9px; background: linear-gradient(145deg,#edefef,#d4d6db); color: #444752; box-shadow: inset 0 0 0 1px #25253609; }
+    .tone-1, .tone-4 { background: linear-gradient(145deg,#f4f1ef,#dfdad8); color: #575052; }
+    .tone-2, .tone-5 { background: linear-gradient(145deg,#e9eaf4,#d6d7e3); color: #474a5e; }
+    .job .monogram { grid-row: 1 / 4; align-self: start; margin-top: 2px; }
+    .company, .job-meta { font-size: .76rem; color: var(--secondary); }
+    .company { grid-column: 2; }
+    .score { grid-column: 3; color: var(--accent); font-size: .72rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .job-title, .job-meta { grid-column: 2 / -1; }
+    .job-title { font-size: .96rem; font-weight: 625; line-height: 1.28; letter-spacing: -.018em; }
+    .state { color: var(--accent); }
+    .reading-pane { min-width: 0; background: var(--paper); }
+    .detail { --inset: clamp(24px, 3.2vw, 46px); }
+    .cover { height: clamp(92px, 9.5vw, 136px); overflow: hidden; background: var(--sky); }
+    .cover svg { display: block; width: 100%; height: 100%; }
+    .stars { visibility: hidden; }
+    [data-theme="dark"] .stars { visibility: visible; }
+    .d-hero { position: relative; padding: 0 var(--inset); }
+    .d-top { display: flex; align-items: end; gap: 11px; padding-top: 1px; }
+    .d-top .monogram { position: relative; width: 55px; height: 55px; border-radius: 16px; margin-top: -19px; font-size: 1.02rem; color: white; background: linear-gradient(145deg,#158977,#064d57); border: 2px solid var(--paper); box-shadow: 0 2px 5px #23243420; }
+    .d-company { align-self: end; padding-bottom: 4px; font-size: .86rem; font-weight: 620; }
+    .d-kind { margin-left: auto; color: var(--secondary); font-size: .76rem; padding-bottom: 5px; }
+    .d-title { margin: 19px 0 12px; font-size: clamp(1.8rem, 3.2vw, 2.85rem); font-weight: 660; letter-spacing: -.054em; line-height: 1.1; overflow-wrap: anywhere; }
+    .rating-meter { width: 41px; height: 4px; overflow: hidden; background: var(--track); border-radius: 5px; }
+    .rating-meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+    .facts { margin-top: 20px; display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,.8fr) minmax(0,.9fr); padding: 14px 0; border-block: 1px solid var(--rule); }
+    .facts div { min-width: 0; padding-inline: 13px; border-left: 1px solid var(--rule); }
+    .facts div:first-child { border: 0; padding-left: 0; }
+    .facts dt { font-size: .735rem; color: var(--secondary); }
+    .facts dd { margin-top: 3px; font-size: .89rem; font-weight: 570; line-height: 1.35; }
+    .d-body { padding: 20px var(--inset) 28px; }
+    .section { margin-bottom: 18px; }
+    .section h3, .status-legend { font-size: 1.04rem; letter-spacing: -.025em; font-weight: 635; margin-bottom: 5px; }
+    .section p, .tasks, .draft-text { color: var(--copy); font-size: .96rem; line-height: 1.56; }
+    .tasks { padding-left: 1.15rem; margin: 0; }
+    .tasks li + li { margin-top: 4px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
+    .tags li { border-radius: 7px; background: var(--soft); color: var(--copy); padding: 3px 8px; font-size: .8rem; }
+    .status-form { border: 0; margin: 20px 0 0; padding: 0; min-width: 0; }
+    .status-legend { padding: 0; }
+    .status-pills { display: inline-flex; flex-wrap: wrap; gap: 3px; border-radius: 10px; background: var(--track); padding: 3px; }
+    .status-pills label { position: relative; cursor: pointer; }
+    .status-pills span { display: block; padding: 7px 10px; border-radius: 7px; font-size: .815rem; color: var(--secondary); }
+    .status-pills input:checked + span { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #1f223129; }
+    .status-pills input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .draft { border: 1px solid var(--rule); border-radius: 11px; background: var(--soft); margin-top: 6px; }
+    .draft summary { font-size: .9rem; font-weight: 600; padding: 12px 15px; }
+    .draft-text { padding: 0 15px 15px; white-space: pre-line; }
+    .source { color: var(--secondary); font-size: .76rem; margin-top: 15px; }
+    .empty { padding: 18px 7px; } .empty h3 { font-size: 1.05rem; } .empty p { margin: 4px 0; color: var(--secondary); font-size: .88rem; }
+    .text-action { background: transparent; border: 0; color: var(--accent); padding: 8px 0; font-size: .91rem; font-weight: 540; }
+    .text-action:hover { text-decoration: underline; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); border-radius: 13px; padding: 10px 16px; background: #25262cee; color: white; z-index: 4; width: max-content; max-width: calc(100vw - 28px); }
+    .toast:empty, .mobile-back { display: none; }
+    @media (max-width: 890px) {
+      .workspace { padding: 12px; } .board { grid-template-columns: minmax(244px,.81fr) minmax(0,1.3fr); } .list { padding-inline: 11px; } .detail { --inset: 20px; }
+      .job { padding-inline: 6px; grid-template-columns: 32px minmax(0,1fr) auto; }
+      .facts div { padding-inline: 7px; }
+    }
+    @media (max-width: 670px) {
+      body { background: var(--sidebar); }
+      .workspace { padding: 0; } .window { border: 0; border-radius: 0; box-shadow: none; }
+      .top { min-height: 53px; padding-inline: 16px; gap: 8px; } .top-actions { gap: 12px; }
+      .reset { padding-inline: 7px; } .repo-link, .reset { font-size: .76rem; }
+      .board { display: block; min-height: calc(100vh - 53px); }
+      .list { padding: 24px 14px; border: 0; min-height: calc(100vh - 53px); }
+      h1 { font-size: 2.05rem; }
+      .toolbar { margin-block: 15px 18px; }
+      .search input { height: 43px; font-size: 1rem; } .search-icon { top: 15px; }
+      .tab, .pick select { min-height: 44px; } .pick select { font-size: .88rem; } .pick::after { top: 16px; }
+      .intro p,.list-head h2,.sort { font-size: .8rem; }
+      .job { padding: 13px 10px; grid-template-columns: 39px minmax(0,1fr) auto; }
+      .job .monogram { width: 34px; height: 34px; } .job-title { font-size: 1.01rem; }
+      .board:not(.show-details) .reading-pane, .board.show-details .list { display: none; }
+      .mobile-back { display: block; min-height: 43px; margin-left: 17px; }
+      .mobile-back::before { content: '‹'; font-size: 1.28rem; line-height: .7; margin-right: 5px; }
+      .cover { height: 78px; } .detail { --inset: 18px; } .d-title { font-size: 1.85rem; }
+      .facts { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 0; }
+      .facts div:first-child { grid-column: 1 / -1; } .facts div:nth-child(2) { border: 0; padding-left: 0; }
+      .facts dd { font-size: .94rem; } .status-pills span { padding: 9px 7px; }
+    }
+    @container sidebar (max-width: 325px) {
+      .filters { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+    .rank-info { font-size: .82rem; }
+    .rank-toggle { display: flex; width: fit-content; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--secondary); list-style: none; padding-block: 4px; }
+    .rank-toggle::-webkit-details-marker { display: none; }
+    .rank-toggle b { color: var(--ink); font-weight: 630; font-variant-numeric: tabular-nums; }
+    .rank-toggle::after { content: ''; width: 5px; height: 5px; margin: -2px 3px 0 0; border: solid var(--secondary); border-width: 0 1.4px 1.4px 0; transform: rotate(45deg); }
+    .rank-info[open] .rank-toggle::after { transform: rotate(225deg); margin-top: 2px; }
+    .rank-toggle:hover { color: var(--ink); }
+    .breakdown { max-width: 32rem; margin-top: 8px; background: var(--soft); border-radius: 12px; padding: 3px 12px; }
+    .breakdown div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 6px 0; }
+    .breakdown div + div { border-top: 1px solid var(--rule); }
+    .breakdown dd { font-variant-numeric: tabular-nums; font-weight: 630; }
+    .empty-detail { display: grid; place-items: center; padding: 40px; min-height: 330px; text-align: center; font-size: .92rem; color: var(--secondary); }
+    .match-summary { color: var(--secondary); margin-top: 6px; font-size: .805rem; }
+    .tools-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; padding: 9px 24px; border-bottom: 1px solid var(--rule); background: var(--sidebar); }
+    .local-tools { min-width: 0; max-width: 100%; font-size: .84rem; color: var(--secondary); }
+    .local-tools summary { padding: 3px 0; color: var(--ink); }
+    .local-tools form, .local-tools dl { display: grid; gap: 7px; padding-block: 9px; }
+    .local-tools dt { font-weight: 600; color: var(--ink); }
+    .local-tools textarea { width: min(460px, 100%); min-width: 0; font: inherit; border: 1px solid var(--rule); border-radius: 7px; padding: 8px; resize: vertical; }
+    .local-tools button { justify-self: start; }
+    .local-tools a, .source-links a { color: var(--accent); }
+    .source-links { display: flex; flex-wrap: wrap; gap: 8px 15px; margin-top: 6px; }
+    .section p { white-space: pre-line; overflow-wrap: anywhere; }
+    .draft .copy { padding: 0 15px 11px; }
+    .tabs { flex-wrap: wrap; }
+    @media (min-width: 671px) {
+      .cards { max-height: max(360px, calc(100vh - 320px)); overflow-y: auto; padding: 3px; align-content: start; }
+    }
+
+    .brand { white-space: nowrap; }
+    .author { margin-top: 8px; font-size: .78rem; color: var(--secondary); }
+    .author a { color: var(--accent); text-underline-offset: 3px; }
+    .tags li.match { color: var(--accent); background: var(--tint); font-weight: 600; }
+    .local-tools textarea { background-color: var(--raised); color: var(--ink); }
+    .score { font-weight: 630; }
+    .top-actions:not(:has(*)) { display: none; }
+    .themes {
+      flex: none; display: flex; gap: 2px; min-width: 0; padding: 3px; margin: 0;
+      border: 1px solid var(--rule); background: var(--soft); border-radius: 12px;
+    }
+    .themes label { position: relative; flex: 1; cursor: pointer; }
+    .themes span {
+      display: flex; gap: 6px; justify-content: center; align-items: center; padding: 0 10px;
+      min-height: 32px; font-size: .82rem; font-weight: 550; color: var(--secondary); border-radius: 8px;
+    }
+    .themes svg {
+      width: 17px; height: 17px; fill: none; stroke: currentColor;
+      stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .themes label:hover span { color: var(--ink); }
+    .themes input:checked + span {
+      background: var(--raised); color: var(--accent); box-shadow: 0 1px 5px #0e253827; font-weight: 650;
+    }
+    [data-theme="dark"] :is(.themes input:checked + span, .tab[aria-pressed=true], .status-pills input:checked + span) {
+      color: #b7ffea; background: #18504f; box-shadow: inset 0 0 0 1px #36706a;
+    }
+    .themes input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .demo-badge { margin-right: auto; }
+    @media (max-width: 760px) {
+      .top { flex-wrap: wrap; padding: 10px 14px; gap: 8px; }
+      .themes { flex: 1 0 100%; }
+      .themes span { padding: 0 4px; min-height: 38px; }
+    }
+    @media (max-width: 390px) {
+      .top { padding-inline: 9px; gap: 5px; }
+      .brand { font-size: .91rem; gap: 5px; }
+      .reset .symbol { display: none; }
+      .top-actions { gap: 6px; }
+      .themes span { gap: 4px; font-size: .77rem; }
+    }
+
+    @media (max-width: 359px) {
+      .mark { display: none; }
+    }
+
+    /* Оформление первой версии Job Hunter. */
+    :root[data-theme="retro"] {
+      --ink: #1d1d1b; --secondary: #4f4d47; --rule: #1d1d1b; --soft: #ece7db; --focus: #1d1d1b;
+      --paper: #f8f5ed; --accent: #1d1d1b; --line: 1.5px solid #1d1d1b;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    :where(html[data-theme="retro"]) {
+      .themes { background: var(--paper); border: var(--line); border-radius: 6px; }
+      .themes span { border-radius: 3px; font-family: var(--mono); }
+      .themes input:checked + span { background: var(--ink); color: var(--paper); box-shadow: none; }
+      body { background: #dcd7ca radial-gradient(#0000001a 1px, transparent 1px) 0 0 / 6px 6px; }
+      .window { background: var(--paper); border: var(--line); border-radius: 6px; box-shadow: 5px 5px 0 #1d1d1b; }
+      .top { background: repeating-linear-gradient(180deg, var(--paper) 0 5px, #1d1d1b33 5px 6px), var(--paper); border-bottom: var(--line); }
+      .brand, .demo-badge, .top-actions > * { background: var(--paper); }
+      .brand { padding-inline: 8px; font: 700 1rem var(--mono); letter-spacing: -.02em; }
+      .mark { background: #1d1d1b; border-radius: 3px; box-shadow: none; }
+      .demo-badge { background: #1d1d1b; color: var(--paper); border-radius: 2px; font-family: var(--mono); }
+      .repo-link { padding-inline: 8px; }
+      .reset { border: var(--line); border-radius: 6px; color: var(--ink); box-shadow: 2px 2px 0 #1d1d1b; }
+      .reset:hover { background: var(--soft); }
+      .list, .reading-pane { background: var(--paper); }
+      .list { border-right: var(--line); }
+      h1, .d-title, .job-title, .section h3, .status-legend, .score, .rank-toggle b, .breakdown dd,
+      .tags li, .tab, .status-pills span, .facts dt, .list-head, .draft summary { font-family: var(--mono); }
+      h1 { font-size: 1.75rem; letter-spacing: -.04em; }
+      .d-title { font-size: clamp(1.7rem, 2.7vw, 2.4rem); letter-spacing: -.045em; line-height: 1.15; }
+      .job-title { font-size: .92rem; letter-spacing: -.02em; }
+      .intro p { font-size: .86rem; line-height: 1.5; color: var(--secondary); }
+      .section p, .tasks, .draft-text { color: #2b2a27; font-size: 1rem; line-height: 1.65; }
+      .cover { height: 18px; background: repeating-linear-gradient(90deg, #1d1d1b 0 2px, transparent 2px 7px); border-bottom: var(--line); }
+      .cover svg { display: none; }
+      .d-top .monogram { background: #1d1d1b; border: 0; border-radius: 4px; margin-top: 18px; box-shadow: none; font-family: var(--mono); }
+      .monogram { background: var(--paper); color: var(--ink); border: var(--line); border-radius: 4px; box-shadow: none; font-family: var(--mono); }
+      .job { border-radius: 4px; }
+      .job:hover { background: var(--soft); }
+      .job[aria-current=true] { background: #1d1d1b; border-color: #1d1d1b; box-shadow: none; }
+      .job[aria-current=true] :is(.company, .job-title, .job-meta, .score, .state) { color: var(--paper); }
+      .job[aria-current=true] .monogram { background: #1d1d1b; color: var(--paper); border-color: var(--paper); }
+      .score { color: var(--ink); font-weight: 700; }
+      .rating-meter { background: #d6d0c1; border-radius: 0; }
+      .rating-meter i { background: #1d1d1b; border-radius: 0; }
+      .tabs, .status-pills { background: var(--paper); border: var(--line); border-radius: 6px; }
+      .tab[aria-pressed=true], .status-pills input:checked + span { background: #1d1d1b; color: var(--paper); box-shadow: none; }
+      .tab:hover:not([aria-pressed=true]) { background: var(--soft); }
+      .tags li { background: var(--paper); border: 1px solid #1d1d1b; border-radius: 3px; color: var(--ink); }
+      .tags li.match { background: #1d1d1b; color: var(--paper); }
+      .search input, .pick select { background: #fff; border: var(--line); border-radius: 4px; }
+      .draft, .breakdown { background: var(--paper); border: var(--line); border-radius: 6px; }
+      .breakdown div + div { border-color: #d6d0c1; }
+      .facts { border-block: var(--line); }
+      .facts div { border-color: #1d1d1b; }
+      .author { margin-top: 8px; font: .78rem/1.5 var(--mono); color: var(--secondary); }
+      .author a { color: var(--ink); }
+      @media (max-width: 670px) {
+        body { background: var(--paper); }
+        .list { border-right: 0; }
+        .window { border: 0; border-radius: 0; box-shadow: none; }
+        .brand { font-size: .9rem; padding-inline: 4px; }
+        .top-actions > * { padding-inline: 4px; }
+      }
+    }
+</style>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к подборке</a>
+  <div class="workspace"><div class="window">
+    <header class="top">
+      <span class="brand"><i class="mark" aria-hidden="true"></i>Job Hunter</span>
+<span class="demo-badge">Демо</span>
+      <div class="top-actions">
+<a class="repo-link" href="https://github.com/IvanBely/job-hunter" target="_blank" rel="noopener">GitHub</a><button class="reset" id="reset" type="button" aria-label="Сбросить демо"><span class="symbol" aria-hidden="true">↻</span>Сбросить</button>
+      </div>
+      <fieldset class="themes">
+        <legend class="visually-hidden">Оформление</legend>
+        <label><input class="visually-hidden" type="radio" name="theme" value="light">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Светлая</span>
+        </label>
+        <label><input class="visually-hidden" type="radio" name="theme" value="dark">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/></svg>Тёмная</span>
+        </label>
+        <label><input class="visually-hidden" type="radio" name="theme" value="retro">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="14" rx="2"/><path d="M8 21h8M6 8l3 3-3 3m6 0h4"/></svg>Ретро</span>
+        </label>
+      </fieldset>
+    </header>
+
+    <main id="content">
+      <noscript><p>Для работы с подборкой включите выполнение скриптов в браузере.</p></noscript>
+      <div id="board" class="board">
+        <section class="list" aria-labelledby="heading">
+          <div class="intro">
+            <h1 id="heading">Подборка</h1>
+<p>Маркетолог ищет постоянную работу и разовые заказы. В приоритете управление кампаниями и командой. Все предложения вымышлены.</p><p class="author">Автор — Иван Беляков · <a href="https://github.com/IvanBely" target="_blank" rel="noopener">GitHub</a> · <a href="https://t.me/Ivan_punchman" target="_blank" rel="noopener">Telegram</a></p>
+          </div>
+          <div class="toolbar" role="search" aria-label="Поиск и фильтры">
+            <label class="search">
+              <span class="visually-hidden">Поиск по названию, компании или навыкам</span>
+              <i class="search-icon" aria-hidden="true"></i>
+              <input id="query" type="search" placeholder="Должность, компания, навык" autocomplete="off">
+            </label>
+            <div class="tabs" role="group" aria-label="Тип предложения" id="kinds"></div>
+            <div class="filters">
+              <label class="pick"><span class="visually-hidden">Формат работы</span>
+                <select id="mode"><option value="">Все форматы</option><option>Удалённо</option><option>Гибрид</option><option>Офис</option></select>
+              </label>
+              <label class="pick"><span class="visually-hidden">Фильтр по статусу</span>
+                <select id="filter-status"></select>
+              </label>
+            </div>
+
+          </div>
+          <div class="list-head"><h2 id="count" tabindex="-1" aria-live="polite"></h2><span class="sort">По убыванию рейтинга</span></div>
+          <div class="cards" id="cards"></div>
+        </section>
+        <div class="reading-pane">
+          <button id="back" class="text-action mobile-back" type="button" hidden>Вернуться к подборке</button>
+          <article id="detail" class="detail" aria-label="Карточка предложения" hidden></article>
+          <div id="empty-detail" class="empty-detail" hidden><p>Карточка появится, когда в подборке будут предложения.</p></div>
+        </div>
+      </div>
+    </main>
+  </div></div>
+  <div id="notice" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <template id="landscape">
+    <svg viewBox="0 0 940 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="var(--sky)"/><stop offset=".7" stop-color="var(--horizon)"/>
+        </linearGradient>
+        <linearGradient id="water" x2="0" y2="1">
+          <stop stop-color="var(--reflection)"/><stop offset="1" stop-color="var(--lake)"/>
+        </linearGradient>
+        <path id="pine" d="M0 0l-3 9h1.7L-5 15h2l-4 8H7l-4-8h2L1.3 9H3Z"/>
+      </defs>
+      <rect width="940" height="136" fill="url(#sky)"/>
+      <g fill="var(--sun)">
+        <circle cx="615" cy="53" r="47" opacity=".1"/><circle cx="615" cy="53" r="32" opacity=".22"/>
+        <circle cx="615" cy="53" r="21"/>
+        <path class="stars" d="M297 35h3v3h-3zM351 14h2v2h-2zM381 49h2v2h-2zM533 38h2v2h-2zM489 18h3v3h-3zM712 19h2v2h-2zM741 37h3v3h-3zM237 23h2v2h-2zM800 9h2v2h-2z"/>
+      </g>
+      <path d="M0 64L165 33l48 20 57-10 87 28 54-22 14 2 38-20 75 37 31-4 49 14 95-36 17 5 54-20 156 27v63H0Z" fill="var(--far)"/>
+      <path d="M0 30l104-13 95 39 46 3 81 27 47-8 43-12 40 1 85 25 86-5 42-15 25-2 86-31 160 17v56H0Z" fill="var(--ridge)"/>
+      <path d="M0 95h940v41H0Z" fill="url(#water)"/>
+      <path d="M586 98h58m-72 4h51m5 1h20m-50 4h29m-39 5h48m-35 5h23m-56 4h32m8 5h14m-167-17h39m184 1h27m-156-8h18" stroke="var(--sun)" opacity=".7" stroke-width="2"/>
+      <path d="M0 44l123 4 55 18 105 13 99 23-131 6L0 121Zm940-25-103 7-89 49-36 7-54 15 282 6Z" fill="var(--shore)"/>
+      <g fill="var(--near)">
+        <path d="M0 55l94 22 107 14 64 18 162 27H0Zm940-5-81 19-30 20-84 18 195 16Z"/>
+        <use href="#pine" transform="translate(52 17) scale(2.8)"/><use href="#pine" transform="translate(77 42) scale(1.7)"/>
+        <use href="#pine" transform="translate(100 32) scale(2.4)"/><use href="#pine" transform="translate(128 60) scale(1.2)"/>
+        <use href="#pine" transform="translate(168 51) scale(1.7)"/><use href="#pine" x="188" y="71"/>
+        <use href="#pine" transform="translate(212 64) scale(1.5)"/><use href="#pine" x="231" y="81"/>
+        <use href="#pine" x="825" y="70"/><use href="#pine" transform="translate(852 37) scale(2)"/>
+        <use href="#pine" x="866" y="49"/><use href="#pine" transform="translate(891 16) scale(2.4)"/>
+      </g>
+    </svg>
+  </template>
+<script type="application/json" id="fixtures">[{"id":"marketing-campaigns","title":"Менеджер по маркетингу","company":"Бюро «Север мая»","location":"Москва","salary":"160 000–210 000 ₽ в месяц","stack":["Управление проектами","Медиапланирование","Яндекс Метрика","Бюджетирование","ROMI"],"description":"Сеть загородных отелей открывает два новых направления. Команда ищет маркетолога, который возьмёт на себя запуск летнего сезона от первого брифа до отчёта по бронированиям.","tasks":["Распределить бюджет между поиском, партнёрами и рекламой в соцсетях.","Согласовать календарь с дизайнерами и подрядчиками. Раз в неделю сверять стоимость бронирования по каналам."],"source":"HeadHunter","initials":"СМ","color":0,"status":"new","mode":"Удалённо","kind":"Вакансия","posted":"Сегодня","score":89,"matches":["Управление проектами","Бюджетирование","Медиапланирование","Яндекс Метрика","ROMI"],"letter":"Здравствуйте! Меня заинтересовала вакансия «Менеджер по маркетингу». Какую цель вы ставите на первый квартал и кто отвечает за каналы продвижения?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (5 × 4)","points":20},{"label":"Совпадение с приоритетом профиля","points":10},{"label":"Удалённый формат","points":8},{"label":"Месячная оплата достигает ориентира профиля","points":7}]},{"id":"marketing-launch","title":"Руководитель маркетинговых проектов","company":"Лист и зерно","location":"Санкт-Петербург","salary":"от 180 000 ₽ в месяц","stack":["Управление проектами","Бюджетирование","Работа с подрядчиками","Бренд-стратегия"],"description":"Обжарщики кофе запускают подписку в трёх городах. У проекта есть команда бренда, дизайнер и агентство. Нужен человек, который свяжет их работу с планом продаж.","tasks":["Собрать план запуска, договориться о сроках с партнёрами и организовать дегустации.","Сравнить стоимость первой подписки в каждом городе и предложить следующий этап."],"source":"Telegram · Digital вакансии","initials":"ЛЗ","color":1,"status":"new","mode":"Гибрид","kind":"Вакансия","posted":"Сегодня","score":77,"matches":["Управление проектами","Бюджетирование","Работа с подрядчиками","Бренд-стратегия"],"letter":"Здравствуйте! Меня заинтересовала вакансия «Руководитель маркетинговых проектов». Какие запуски запланированы на ближайший квартал и кто войдёт в проектную команду?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (4 × 4)","points":16},{"label":"Совпадение с приоритетом профиля","points":10},{"label":"Месячная оплата достигает ориентира профиля","points":7}]},{"id":"marketing-audit","title":"Аудит рекламы и медиаплан","company":"Студия «Тихий двор»","location":"Россия","salary":"45 000 ₽ за проект","stack":["Яндекс Директ","Яндекс Метрика","Медиапланирование","CPL"],"description":"Студия озеленения получает больше заявок, но выездов на замер стало меньше. За десять дней нужно найти потери между кликом и заказом.","tasks":["Сопоставить расходы по кампаниям с заявками и замерами за два месяца.","Передать медиаплан на четыре недели и список экспериментов с ожидаемой стоимостью заявки."],"source":"FL.ru","initials":"ТД","color":2,"status":"new","mode":"Удалённо","kind":"Проект","posted":"Сегодня","score":76,"matches":["Медиапланирование","Яндекс Метрика","Яндекс Директ","CPL"],"letter":"Здравствуйте! Меня заинтересовал проект «Аудит рекламы и медиаплан». Предлагаю согласовать цель, сроки и формат результата. Можно ли сопоставить расходы по каналам с заявками и продажами?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (4 × 4)","points":16},{"label":"Частичная занятость или разовый проект","points":8},{"label":"Удалённый формат","points":8}]},{"id":"marketing-crm","title":"CRM-маркетолог","company":"Почта вкуса","location":"Казань","salary":"140 000–175 000 ₽ в месяц","stack":["CRM","Сегментация","Email-маркетинг","A/B-тесты","Mindbox"],"description":"Сервис доставки фермерских продуктов хочет увеличить долю повторных заказов. В распоряжении маркетолога история покупок, редактор и дизайнер.","tasks":["Разделить покупателей по частоте заказов и выбрать момент для второго предложения.","Запустить две цепочки писем и сравнить повторные заказы с контрольной группой."],"source":"Хабр Карьера","initials":"ПВ","color":3,"status":"new","mode":"Удалённо","kind":"Вакансия","posted":"Вчера","score":75,"matches":["CRM","Сегментация","Email-маркетинг","A/B-тесты"],"letter":"Здравствуйте! Меня заинтересовала вакансия «CRM-маркетолог». Какие сегменты уже выделили и какое действие ждёте от получателя письма?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (4 × 4)","points":16},{"label":"Удалённый формат","points":8},{"label":"Месячная оплата достигает ориентира профиля","points":7}]},{"id":"marketing-partners","title":"План продвижения в Telegram","company":"Лекторий «Пятый ряд»","location":"Россия","salary":"32 000 ₽ за проект","stack":["Медиапланирование","Работа с подрядчиками","Telegram","UTM-метки"],"description":"Лекторий набирает первую группу на курс фотографии. За две недели нужно подготовить и провести тестовые размещения. Расходы на рекламу оплачиваются отдельно.","tasks":["Подобрать пять тематических каналов и согласовать условия с авторами.","Сравнить регистрации по меткам и предложить, где повторить размещение."],"source":"FL.ru","initials":"ПР","color":4,"status":"new","mode":"Удалённо","kind":"Проект","posted":"Вчера","score":72,"matches":["Медиапланирование","Работа с подрядчиками","UTM-метки"],"letter":"Здравствуйте! Меня заинтересовал проект «План продвижения в Telegram». Предлагаю согласовать цель, сроки и формат результата. Какие площадки уже пробовали и как отслеживаете заявки с размещений?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (3 × 4)","points":12},{"label":"Частичная занятость или разовый проект","points":8},{"label":"Удалённый формат","points":8}]},{"id":"marketing-brand","title":"Бренд-менеджер","company":"Керамика «Лён и мел»","location":"Москва","salary":"145 000–190 000 ₽ в месяц","stack":["Бренд-стратегия","Исследования","Бюджетирование","Трейд-маркетинг"],"description":"Мастерская выводит коллекцию посуды в розничные сети. Бренд-менеджер отвечает за позиционирование и материалы в точках продаж.","tasks":["Провести интервью с покупателями, уточнить ценовые сегменты и подготовить бриф для студии.","Согласовать пилот с тремя магазинами и оценить продажи за первый месяц."],"source":"HeadHunter","initials":"ЛМ","color":5,"status":"new","mode":"Гибрид","kind":"Вакансия","posted":"2 дня назад","score":73,"matches":["Бюджетирование","Бренд-стратегия","Исследования"],"letter":"Здравствуйте! Меня заинтересовала вакансия «Бренд-менеджер». Для какой аудитории развиваете бренд и как оцениваете результат запуска?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (3 × 4)","points":12},{"label":"Совпадение с приоритетом профиля","points":10},{"label":"Месячная оплата достигает ориентира профиля","points":7}]},{"id":"marketing-retention","title":"Серия писем для новых клиентов","company":"Мастерская «Петля»","location":"Россия","salary":"18 000 ₽ за проект","stack":["Email-маркетинг","CRM","Сегментация","Unisender"],"description":"Школе шитья нужна короткая серия писем от записи на пробный урок до покупки курса. Есть редактор и готовые шаблоны.","tasks":["Описать сценарии для тех, кто посетил урок или пропустил его.","Собрать три письма, проверить ссылки и передать схему запуска владельцу школы."],"source":"FL.ru","initials":"МП","color":0,"status":"new","mode":"Удалённо","kind":"Проект","posted":"3 дня назад","score":63,"matches":["CRM","Сегментация","Email-маркетинг"],"letter":"Здравствуйте! Меня заинтересовал проект «Серия писем для новых клиентов». Предлагаю согласовать цель, сроки и формат результата. Какие сегменты уже выделили и какое действие ждёте от получателя письма?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (3 × 4)","points":12},{"label":"Частичная занятость или разовый проект","points":8},{"label":"Удалённый формат","points":8},{"label":"Бюджет проекта ниже ориентира профиля","points":-9}]},{"id":"marketing-smm","title":"SMM-менеджер","company":"Книжная полка № 8","location":"Екатеринбург","salary":"95 000–120 000 ₽ в месяц","stack":["SMM","Контент-план","ВКонтакте","Съёмка"],"description":"Книжный магазин проводит встречи с авторами. Задача маркетолога — привлекать читателей из соцсетей и отслеживать, сколько из них приходит на встречи.","tasks":["Собрать календарь публикаций вместе с куратором клуба.","Организовать съёмку встреч и сверять регистрации с фактической посещаемостью."],"source":"Telegram · Вакансии SMM и Digital","initials":"КП","color":1,"status":"new","mode":"Офис","kind":"Вакансия","posted":"4 дня назад","score":53,"matches":["SMM","Контент-план"],"letter":"Здравствуйте! Меня заинтересовала вакансия «SMM-менеджер». Какие площадки уже пробовали и как отслеживаете заявки с размещений?","score_breakdown":[{"label":"Базовый балл","points":44},{"label":"Совпадения по навыкам (2 × 4)","points":8},{"label":"Совпадение с приоритетом профиля","points":10},{"label":"Работа в офисе","points":-5},{"label":"Месячная оплата ниже ориентира профиля","points":-4}]}]</script>
+<script type="application/json" id="dashboard-config">{"mode":"demo","statuses":{"new":"Новое","review":"На рассмотрении","applied":"Отклик отправлен","interview":"Собеседование","offer":"Оффер","rejected":"Отказ","archived":"Архив"}}</script>
+
+<script>
+'use strict';
+const jobs = JSON.parse(document.getElementById('fixtures').textContent)
+  .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+const config = JSON.parse(document.getElementById('dashboard-config').textContent);
+const statusNames = config.statuses;
+const demo = config.mode === 'demo';
+const live = config.mode === 'live';
+const pageSize = 25;
+const storageKey = 'job-hunter.demo.marketing.status.v1';
+const byId = id => document.getElementById(id);
+const cards = byId('cards');
+const detail = byId('detail');
+const board = byId('board');
+const back = byId('back');
+const query = byId('query');
+const mode = byId('mode');
+const filterStatus = byId('filter-status');
+const smallScreen = window.matchMedia('(max-width: 670px)');
+const priorityFilter = byId('priority');
+const pending = new Set();
+let limit = pageSize;
+let selected = jobs[0]?.id ?? null;
+let kind = '';
+let statuses = loadStatuses();
+let notificationTimer;
+
+for (const input of document.querySelectorAll('input[name="theme"]')) {
+  input.checked = input.value === document.documentElement.dataset.theme;
+  input.addEventListener('change', () => {
+    document.documentElement.dataset.theme = input.value;
+    try { localStorage.setItem(themeKey, input.value); } catch { /* Session only. */ }
+    if (requestedTheme !== null && location.protocol.startsWith('http')) {
+      const url = new URL(location.href);
+      url.searchParams.set('theme', input.value);
+      history.replaceState(history.state, '', url);
+    }
+  });
+}
+
+function loadStatuses() {
+  const initial = Object.fromEntries(jobs.map(job => [job.id, job.status]));
+  if (!demo) return initial;
+  try {
+    localStorage.removeItem('job-hunter.demo.status.v1');
+    const previous = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    for (const job of jobs) {
+      const status = previous?.[job.id] === 'saved' ? 'review' : previous?.[job.id];
+      if (Object.hasOwn(statusNames, status)) initial[job.id] = status;
+    }
+  } catch { /* The demo also works when storage is disabled. */ }
+  return initial;
+}
+
+function storeStatuses() {
+  try { localStorage.setItem(storageKey, JSON.stringify(statuses)); } catch { /* Keep this session usable. */ }
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function makeButton(className, text) {
+  const button = element('button', className, text);
+  button.type = 'button';
+  return button;
+}
+
+function notify(text) {
+  clearTimeout(notificationTimer);
+  byId('notice').textContent = text;
+  notificationTimer = setTimeout(() => { byId('notice').textContent = ''; }, 3000);
+}
+
+function normalize(text) { return text.toLocaleLowerCase('ru').replaceAll('ё', 'е'); }
+
+function statusMatches(job) {
+  const value = statuses[job.id];
+  if (filterStatus.value === 'active') return !['archived', 'rejected'].includes(value) && !job.screenedOut;
+  return !filterStatus.value || value === filterStatus.value;
+}
+
+function visibleJobs() {
+  const search = normalize(query.value.trim()).replace(/\s+/g, ' ');
+  const terms = search.split(' ').filter(Boolean);
+  const exactCompany = jobs.some(job => normalize(job.company) === search);
+  return jobs.filter(job => {
+    const searchable = normalize([job.title, job.company, ...job.stack, job.description, job.source, job.analysis, job.location, ...job.tasks].join(' '));
+    return (!kind || job.kind === kind) && (!mode.value || job.mode === mode.value)
+      && statusMatches(job) && (!priorityFilter?.value || job.priority === priorityFilter.value)
+      && (exactCompany ? normalize(job.company) === search : terms.every(term => searchable.includes(term)));
+  });
+}
+
+function listView() { board.classList.remove('show-details'); back.hidden = true; }
+
+function clearFilters() {
+  query.value = ''; mode.value = ''; filterStatus.value = demo ? '' : 'active'; kind = ''; limit = pageSize;
+  if (priorityFilter) priorityFilter.value = '';
+  listView(); render();
+}
+
+if (!demo) filterStatus.add(new Option('Активные в трекере', 'active'));
+filterStatus.add(new Option('Все статусы', ''));
+for (const [value, label] of Object.entries(statusNames)) filterStatus.add(new Option(label, value));
+const kinds = [['', 'Все'], ['Вакансия', 'Вакансии'], ['Проект', 'Проекты']];
+if (jobs.some(job => job.kind === 'Уточнить')) kinds.push(['Уточнить', 'Уточнить']);
+for (const [value, label] of kinds) {
+  const button = makeButton('tab', label);
+  button.dataset.kind = value;
+  button.append(element('span', '', value ? jobs.filter(job => job.kind === value).length : jobs.length));
+  button.addEventListener('click', () => { kind = value; limit = pageSize; listView(); render(); });
+  byId('kinds').append(button);
+}
+
+function buildCard(job) {
+  const card = makeButton('job', '');
+  card.dataset.id = job.id;
+  card.setAttribute('aria-controls', 'detail');
+  card.setAttribute('aria-current', String(job.id === selected));
+  const badge = element('span', 'monogram tone-' + job.color, job.initials);
+  badge.setAttribute('aria-hidden', 'true');
+  const score = element('span', 'score', Number.isFinite(job.score) ? job.score + ' / 100' : (job.priority ?? ''));
+  score.setAttribute('aria-label', Number.isFinite(job.score)
+    ? 'Рейтинг ' + job.score + ' из 100' : 'Приоритет ' + (job.priority ?? 'не указан'));
+  const company = element('span', 'company', job.company);
+  const meta = element('span', 'job-meta', job.kind + ' · ' + job.mode);
+  if (statuses[job.id] !== 'new') meta.append(element('span', 'state', ' · ' + statusNames[statuses[job.id]]));
+  card.append(badge, company, score, element('span', 'job-title', job.title), meta);
+  card.addEventListener('click', () => {
+    selected = job.id;
+    board.classList.add('show-details'); back.hidden = false;
+    for (const entry of cards.querySelectorAll('.job')) entry.setAttribute('aria-current', String(entry.dataset.id === selected));
+    renderDetail(job);
+    byId('detail-title').focus({ preventScroll: true });
+    if (smallScreen.matches) back.scrollIntoView({ block: 'start' });
+  });
+  return card;
+}
+
+function makeSection(title) {
+  const section = element('section', 'section');
+  section.append(element('h3', '', title));
+  return section;
+}
+
+function buildRating(job) {
+  if (!Number.isFinite(job.score)) {
+    const priority = job.priority ? 'Приоритет ' + job.priority + '. ' : '';
+    return element('p', 'match-summary', priority + 'Рейтинг не рассчитан.');
+  }
+  if (!job.score_breakdown.length) {
+    return element('p', 'match-summary', job.score + ' / 100 · Оценка сохранена без расшифровки.');
+  }
+  const rating = element('details', 'rank-info');
+  const summary = element('summary', 'rank-toggle');
+  const meter = element('span', 'rating-meter');
+  meter.setAttribute('aria-hidden', 'true');
+  const fill = element('i');
+  fill.style.width = job.score + '%';
+  meter.append(fill);
+  summary.append(meter, element('b', '', job.score + ' / 100'), element('span', '', 'Как рассчитан рейтинг'));
+  const factors = element('dl', 'breakdown');
+  for (const factor of job.score_breakdown) {
+    const row = element('div');
+    const sign = factor.points > 0 ? '+' : '';
+    row.append(element('dt', '', factor.label), element('dd', '', sign + factor.points));
+    factors.append(row);
+  }
+  const matches = job.matches.length ? 'Совпадения по навыкам: ' + job.matches.join(', ') + '.' : 'Совпадений по навыкам нет.';
+  rating.append(summary);
+  if (job.scoreReconstructed) {
+    rating.append(element('p', 'match-summary', 'Расчёт по текущему профилю на дату проверки объявления. Оценка и навыки совпали с сохранёнными.'));
+  }
+  rating.append(factors);
+  // When the card lists a stack, matching skills are highlighted there instead of repeated here.
+  if (!job.stack.length) rating.append(element('p', 'match-summary', matches));
+  return rating;
+}
+
+function renderDetail(job) {
+  detail.hidden = false;
+  const cover = element('div', 'cover');
+  cover.setAttribute('aria-hidden', 'true');
+  cover.append(byId('landscape').content.cloneNode(true));
+  const hero = element('div', 'd-hero');
+  const top = element('div', 'd-top');
+  const badge = element('span', 'monogram', job.initials);
+  badge.setAttribute('aria-hidden', 'true');
+  top.append(badge, element('span', 'd-company', job.company), element('span', 'd-kind', [job.engagement || job.kind, job.posted].filter(Boolean).join(' · ')));
+  const title = element('h2', 'd-title', job.title);
+  title.id = 'detail-title';
+  title.tabIndex = -1;
+  const facts = element('dl', 'facts');
+  for (const [label, value] of [['Оплата', job.salary], ['Формат', job.mode], ['Локация', job.location]]) {
+    const fact = element('div');
+    fact.append(element('dt', '', label), element('dd', '', value));
+    facts.append(fact);
+  }
+  hero.append(top, title, buildRating(job), facts);
+
+  const body = element('div', 'd-body');
+  if (job.description) {
+    const about = makeSection(job.kind === 'Проект' ? 'О проекте' : 'О вакансии');
+    about.append(element('p', '', job.description));
+    body.append(about);
+  }
+  if (job.stack.length) {
+    const stack = makeSection('Навыки');
+    const tags = element('ul', 'tags');
+    const matched = job.matches.map((skill) => skill.toLowerCase());
+    for (const tech of job.stack) {
+      const tag = element('li', '', tech);
+      if (matched.some((skill) => tech.toLowerCase().startsWith(skill))) {
+        tag.classList.add('match');
+        tag.title = 'Совпадает с профилем';
+      }
+      tags.append(tag);
+    }
+    stack.append(tags);
+    if (tags.querySelector('.match')) stack.append(element('p', 'match-summary', 'Выделенное совпадает с профилем.'));
+    body.append(stack);
+  }
+  if (job.tasks.length) {
+    const responsibilities = makeSection('Задачи');
+    const tasks = element('ul', 'tasks');
+    for (const task of job.tasks) tasks.append(element('li', '', task));
+    responsibilities.append(tasks); body.append(responsibilities);
+  }
+  for (const [heading, text] of [['Соответствие профилю', job.analysis], ['Следующий шаг', job.nextAction]]) {
+    if (text) {
+      const section = makeSection(heading);
+      section.append(element('p', '', text)); body.append(section);
+    }
+  }
+  if (job.letter) {
+    const draft = element('details', 'draft');
+    const letter = element('p', 'draft-text', job.letter);
+    const copy = makeButton('text-action copy', 'Скопировать');
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(job.letter);
+        notify('Черновик скопирован.');
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(letter);
+        const selection = window.getSelection();
+        selection.removeAllRanges(); selection.addRange(range);
+        notify('Текст выделен для копирования.');
+      }
+    });
+    draft.append(element('summary', '', 'Черновик отклика'), letter, copy);
+    body.append(draft);
+  }
+  if (config.mode === 'snapshot') {
+    body.append(element('p', 'source', 'Статус · ' + statusNames[statuses[job.id]]));
+  } else {
+    body.append(buildStatus(job));
+  }
+  const sources = element('div', 'source');
+  sources.append(element('p', '', (demo ? 'Пример источника · ' : '') + job.source));
+  if (job.checked) sources.append(element('p', '', 'Проверено · ' + job.checked));
+  if (job.unverified) sources.append(element('p', '', 'Актуальность объявления нужно проверить.'));
+  if (job.origins?.length) {
+    const links = element('div', 'source-links');
+    for (const origin of job.origins) {
+      const link = element('a', '', origin.label);
+      link.href = origin.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      links.append(link);
+    }
+    sources.append(links);
+  }
+  body.append(sources);
+  detail.replaceChildren(cover, hero, body); detail.setAttribute('aria-labelledby', title.id);
+}
+
+function buildStatus(job) {
+  const fieldset = element('fieldset', 'status-form');
+  fieldset.disabled = pending.has(job.id);
+  fieldset.append(element('legend', 'status-legend', 'Статус в трекере'));
+  const pills = element('div', 'status-pills');
+  for (const [value, label] of Object.entries(statusNames)) {
+    const choice = element('label');
+    const radio = element('input');
+    radio.type = 'radio'; radio.name = 'job-status'; radio.value = value;
+    radio.checked = statuses[job.id] === value;
+    radio.addEventListener('change', async () => {
+      pending.add(job.id); fieldset.disabled = true;
+      try {
+        if (live) await saveLocalStatus(job.id, value);
+        statuses[job.id] = value;
+        if (demo) storeStatuses();
+        job.screenedOut = false;
+        if (!statusMatches(job)) {
+          listView(); render(); byId('count').focus();
+        } else {
+          const card = Array.from(cards.querySelectorAll('.job')).find(entry => entry.dataset.id === job.id);
+          if (card) card.replaceWith(buildCard(job));
+        }
+        notify('Статус обновлён: ' + label.toLocaleLowerCase('ru') + '.');
+      } catch {
+        notify('Статус не сохранён. Попробуйте ещё раз.');
+      } finally {
+        pending.delete(job.id);
+        if (selected === job.id) {
+          const current = detail.querySelector('.status-form');
+          if (current) {
+            current.disabled = false;
+            for (const input of current.querySelectorAll('input')) input.checked = input.value === statuses[job.id];
+          }
+        }
+      }
+    });
+    choice.append(radio, element('span', '', label)); pills.append(choice);
+  }
+  fieldset.append(pills);
+  return fieldset;
+}
+
+function render() {
+  const result = visibleJobs();
+  if (!result.some(job => job.id === selected)) selected = result.length ? result[0].id : null;
+  byId('count').textContent = 'Найдено: ' + result.length;
+  for (const tab of byId('kinds').children) tab.setAttribute('aria-pressed', String(tab.dataset.kind === kind));
+  cards.replaceChildren(...result.slice(0, limit).map(buildCard));
+  if (result.length > limit) {
+    const more = makeButton('text-action', 'Показать ещё ' + Math.min(pageSize, result.length - limit));
+    more.addEventListener('click', () => {
+      const firstAdded = limit;
+      limit += pageSize; render();
+      cards.querySelectorAll('.job')[firstAdded]?.focus();
+    });
+    cards.append(more);
+  }
+  byId('empty-detail').hidden = Boolean(selected);
+  if (selected) {
+    renderDetail(result.find(job => job.id === selected));
+  } else {
+    listView(); detail.hidden = true; detail.replaceChildren();
+    const empty = element('div', 'empty');
+    const button = makeButton('text-action', 'Сбросить фильтры');
+    button.addEventListener('click', () => { clearFilters(); query.focus(); });
+    if (jobs.length) {
+      empty.append(element('h3', '', 'Совпадений нет'), element('p', '', 'Попробуйте другой запрос или измените фильтры.'), button);
+    } else {
+      empty.append(element('h3', '', 'Пока нет предложений'), element('p', '', live
+        ? 'Добавьте ссылки HeadHunter или дождитесь первого сбора.' : 'В этой подборке ещё нет вакансий.'));
+    }
+    cards.append(empty);
+  }
+}
+
+back.addEventListener('click', () => {
+  listView();
+  const last = cards.querySelector('[aria-current=true]');
+  if (last) last.focus();
+});
+query.addEventListener('input', () => { limit = pageSize; listView(); render(); });
+for (const select of [mode, filterStatus, priorityFilter]) {
+  select?.addEventListener('change', () => { limit = pageSize; listView(); render(); });
+}
+byId('reset')?.addEventListener('click', () => {
+  statuses = Object.fromEntries(jobs.map(job => [job.id, job.status])); storeStatuses();
+  selected = jobs[0]?.id ?? null; clearFilters(); notify('Исходные примеры восстановлены.');
+});
+render();
+</script>
+</body>
+</html>

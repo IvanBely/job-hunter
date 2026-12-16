@@ -1,0 +1,7 @@
+﻿"id";"name";"url";"category";"priority";"integration_candidate";"verification_status";"evidence_url";"duplicate_family_hint";"notes";"checked_date";"user_subscription"
+"1";"HeadHunter";"https://hh.ru";"job_board";"A";"API приложения и импорт писем";"публичный поиск проверен";"https://hh.ru/vacancies/marketolog/udalennaya_rabota";"HH";"Основной поиск по названиям вакансий";"2026-12-17";"unknown"
+"2";"FL.ru";"https://www.fl.ru/projects/category/reklama-marketing/";"freelance";"A";"RSS по категории из профиля";"RSS проверен";"https://www.fl.ru/rss/all.xml?category=12";"FL";"Маркетинговая стратегия, медиапланирование и аудит рекламы";"2026-12-17";"unknown"
+"3";"@vacanciesrus";"https://t.me/vacanciesrus";"telegram";"B";"публичные превью";"лента проверена";"https://t.me/s/vacanciesrus";"Digital";"Маркетинг, продвижение, работа с блогерами";"2026-12-17";"unknown"
+"4";"@dnative_job";"https://t.me/dnative_job";"telegram";"B";"публичные превью";"лента проверена";"https://t.me/s/dnative_job";"SMM";"SMM, контент и маркетинг";"2026-12-17";"unknown"
+"5";"Хабр Карьера";"https://career.habr.com/vacancies";"job_board";"B";"RSS по запросам из профиля";"RSS проверен";"https://career.habr.com/vacancies/rss?q=маркетолог&type=all";"Habr";"Продуктовый маркетинг и CRM";"2026-12-17";"unknown"
+"6";"Работа.ру";"https://www.rabota.ru/";"job_board";"C";"ручная проверка";"публичный поиск проверен";"https://www.rabota.ru/vacancy/маркетолог/удаленная%20работа/";"Rabota";"Только для сверки рынка";"2026-12-17";"unknown"

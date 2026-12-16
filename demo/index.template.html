@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Select the palette before the first paint, even in a standalone report.
+    const themeKey = 'job-hunter.theme.v1';
+    const themes = ['light', 'dark', 'retro'];
+    const requestedTheme = new URLSearchParams(location.search).get('theme');
+    let savedTheme;
+    try { savedTheme = localStorage.getItem(themeKey); } catch { /* Storage is optional. */ }
+    document.documentElement.dataset.theme = [requestedTheme, savedTheme].find(t => themes.includes(t)) || 'light';
+  </script>
+  <meta name="description" content="Вакансии и проекты по вашему профилю. Подбор по навыкам, управление откликами и разбор рейтинга в интерактивном демо Job Hunter.">
+  <!-- TITLE -->
+  <!-- DASHBOARD_STYLE -->
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к подборке</a>
+  <div class="workspace"><div class="window">
+    <header class="top">
+      <span class="brand"><i class="mark" aria-hidden="true"></i>Job Hunter</span>
+      <!-- MODE_BADGE -->
+      <div class="top-actions">
+        <!-- TOP_ACTIONS -->
+      </div>
+      <fieldset class="themes">
+        <legend class="visually-hidden">Оформление</legend>
+        <label><input class="visually-hidden" type="radio" name="theme" value="light">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Светлая</span>
+        </label>
+        <label><input class="visually-hidden" type="radio" name="theme" value="dark">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/></svg>Тёмная</span>
+        </label>
+        <label><input class="visually-hidden" type="radio" name="theme" value="retro">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="14" rx="2"/><path d="M8 21h8M6 8l3 3-3 3m6 0h4"/></svg>Ретро</span>
+        </label>
+      </fieldset>
+    </header>
+    <!-- LOCAL_TOOLS -->
+    <main id="content">
+      <noscript><p>Для работы с подборкой включите выполнение скриптов в браузере.</p></noscript>
+      <div id="board" class="board">
+        <section class="list" aria-labelledby="heading">
+          <div class="intro">
+            <h1 id="heading">Подборка</h1>
+            <!-- INTRO -->
+          </div>
+          <div class="toolbar" role="search" aria-label="Поиск и фильтры">
+            <label class="search">
+              <span class="visually-hidden">Поиск по названию, компании или навыкам</span>
+              <i class="search-icon" aria-hidden="true"></i>
+              <input id="query" type="search" placeholder="Должность, компания, навык" autocomplete="off">
+            </label>
+            <div class="tabs" role="group" aria-label="Тип предложения" id="kinds"></div>
+            <div class="filters">
+              <label class="pick"><span class="visually-hidden">Формат работы</span>
+                <select id="mode"><option value="">Все форматы</option><option>Удалённо</option><option>Гибрид</option><option>Офис</option></select>
+              </label>
+              <label class="pick"><span class="visually-hidden">Фильтр по статусу</span>
+                <select id="filter-status"></select>
+              </label>
+            </div>
+            <!-- PRIORITY_FILTER -->
+          </div>
+          <div class="list-head"><h2 id="count" tabindex="-1" aria-live="polite"></h2><span class="sort">По убыванию рейтинга</span></div>
+          <div class="cards" id="cards"></div>
+        </section>
+        <div class="reading-pane">
+          <button id="back" class="text-action mobile-back" type="button" hidden>Вернуться к подборке</button>
+          <article id="detail" class="detail" aria-label="Карточка предложения" hidden></article>
+          <div id="empty-detail" class="empty-detail" hidden><p>Карточка появится, когда в подборке будут предложения.</p></div>
+        </div>
+      </div>
+    </main>
+  </div></div>
+  <div id="notice" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <template id="landscape">
+    <svg viewBox="0 0 940 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="var(--sky)"/><stop offset=".7" stop-color="var(--horizon)"/>
+        </linearGradient>
+        <linearGradient id="water" x2="0" y2="1">
+          <stop stop-color="var(--reflection)"/><stop offset="1" stop-color="var(--lake)"/>
+        </linearGradient>
+        <path id="pine" d="M0 0l-3 9h1.7L-5 15h2l-4 8H7l-4-8h2L1.3 9H3Z"/>
+      </defs>
+      <rect width="940" height="136" fill="url(#sky)"/>
+      <g fill="var(--sun)">
+        <circle cx="615" cy="53" r="47" opacity=".1"/><circle cx="615" cy="53" r="32" opacity=".22"/>
+        <circle cx="615" cy="53" r="21"/>
+        <path class="stars" d="M297 35h3v3h-3zM351 14h2v2h-2zM381 49h2v2h-2zM533 38h2v2h-2zM489 18h3v3h-3zM712 19h2v2h-2zM741 37h3v3h-3zM237 23h2v2h-2zM800 9h2v2h-2z"/>
+      </g>
+      <path d="M0 64L165 33l48 20 57-10 87 28 54-22 14 2 38-20 75 37 31-4 49 14 95-36 17 5 54-20 156 27v63H0Z" fill="var(--far)"/>
+      <path d="M0 30l104-13 95 39 46 3 81 27 47-8 43-12 40 1 85 25 86-5 42-15 25-2 86-31 160 17v56H0Z" fill="var(--ridge)"/>
+      <path d="M0 95h940v41H0Z" fill="url(#water)"/>
+      <path d="M586 98h58m-72 4h51m5 1h20m-50 4h29m-39 5h48m-35 5h23m-56 4h32m8 5h14m-167-17h39m184 1h27m-156-8h18" stroke="var(--sun)" opacity=".7" stroke-width="2"/>
+      <path d="M0 44l123 4 55 18 105 13 99 23-131 6L0 121Zm940-25-103 7-89 49-36 7-54 15 282 6Z" fill="var(--shore)"/>
+      <g fill="var(--near)">
+        <path d="M0 55l94 22 107 14 64 18 162 27H0Zm940-5-81 19-30 20-84 18 195 16Z"/>
+        <use href="#pine" transform="translate(52 17) scale(2.8)"/><use href="#pine" transform="translate(77 42) scale(1.7)"/>
+        <use href="#pine" transform="translate(100 32) scale(2.4)"/><use href="#pine" transform="translate(128 60) scale(1.2)"/>
+        <use href="#pine" transform="translate(168 51) scale(1.7)"/><use href="#pine" x="188" y="71"/>
+        <use href="#pine" transform="translate(212 64) scale(1.5)"/><use href="#pine" x="231" y="81"/>
+        <use href="#pine" x="825" y="70"/><use href="#pine" transform="translate(852 37) scale(2)"/>
+        <use href="#pine" x="866" y="49"/><use href="#pine" transform="translate(891 16) scale(2.4)"/>
+      </g>
+    </svg>
+  </template>
+  <!-- DASHBOARD_DATA -->
+  <!-- LOCAL_APP -->
+  <!-- DASHBOARD_APP -->
+</body>
+</html>

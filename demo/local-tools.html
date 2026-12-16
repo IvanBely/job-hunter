@@ -1,0 +1,12 @@
+<details class="local-tools">
+  <summary>Добавить вакансии HeadHunter</summary>
+  <form id="hh-import">
+    <label for="hh-links">Вставьте ссылки на вакансии</label>
+    <textarea id="hh-links" rows="2" placeholder="https://hh.ru/vacancy/…"></textarea>
+    <label for="hh-email">Или выберите письмо автопоиска HH (.eml)</label>
+    <input id="hh-email" type="file" accept=".eml,message/rfc822">
+    <button class="reset" type="submit">Добавить в подборку</button>
+    <p id="hh-import-status" role="status"></p>
+    <a id="hh-refresh" href="/" hidden>Обновить список вакансий</a>
+  </form>
+</details>

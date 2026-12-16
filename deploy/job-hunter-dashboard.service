@@ -1,0 +1,23 @@
+[Unit]
+Description=Job Hunter private loopback dashboard
+
+[Service]
+Type=simple
+User=job-hunter
+Group=job-hunter
+StateDirectory=job-hunter
+StateDirectoryMode=0700
+WorkingDirectory=/opt/job-hunter/current
+Environment=JOB_HUNTER_DB=/var/lib/job-hunter/hunter.sqlite3
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/job-hunter/current/desk.py --port 18764
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
